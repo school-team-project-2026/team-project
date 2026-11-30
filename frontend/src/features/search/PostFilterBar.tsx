@@ -1,4 +1,4 @@
-import { SortOption } from './Post';
+import { SortOption } from './PostSearcher';
 
 interface PostFilterBarProps {
   hobbies: string[];

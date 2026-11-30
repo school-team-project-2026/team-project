@@ -1,21 +1,36 @@
 "use client";
-import AnalysisResult from "./AnalysisResult";
-
 import {useState} from "react";
+import AnalysisResult from "./AnalysisResult";
+import { fetchRecommendations } from "./api";
+import type { RecommendationResponse } from "./types";
+
 
 export default function HobbyInput(){
     const [hobby, setHobby] = useState("");
     const [reason, setReason ] = useState("");
-    const [result, setResult] = useState<{
-        hobby: string;
-        reason: string;
-    }| null>(null);
+    const [result, setResult] = useState<RecommendationResponse | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const handleAnalyze = () =>{
-        setResult({
-            hobby: hobby.trim(),
-            reason: reason.trim(),
-        });
+    const handleAnalyze = async() =>{
+        if (!hobby.trim() || !reason.trim() || isLoading) return;
+
+        setIsLoading(true);
+        setError(null);
+        setResult(null);
+
+        try{
+            const data = await fetchRecommendations({
+                interest_text: hobby.trim(),
+                liked_aspects: reason.trim() || undefined,
+            });
+
+            setResult(data);
+        }catch {
+            setError("分析に失敗しました。");
+        }finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -67,19 +82,24 @@ export default function HobbyInput(){
 
                 <button
                     type="button"
-                    disabled={!hobby.trim() || !reason.trim()}
+                    disabled={isLoading || !hobby.trim() || !reason.trim()}
                     className="rounded-lg bg-green-700 px-6 py-3 font-medium text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
                     onClick={handleAnalyze}
                 >
-                    趣味を分析する
+                    {isLoading ? "分析中..." : "趣味を分析する"}
                 </button>
+
+                {error && (
+                    <p className="mt-2 text-sm text-red-500">
+                        {error}
+                    </p>
+                )}
             </div>
 
             {result &&(
                 <div className="mt-6">
                     <AnalysisResult
-                        hobby={result.hobby}
-                        reason={result.reason}
+                        result={result}
                     />
                 </div>
             )}

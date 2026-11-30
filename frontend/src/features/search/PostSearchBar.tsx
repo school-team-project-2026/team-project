@@ -1,11 +1,17 @@
 interface PostSearchBarProps {
   query: string;
   onQueryChange: (value: string) => void;
+  onSearch: () => void; // ← これが抜けていました
 }
 
-export function PostSearchBar({ query, onQueryChange }: PostSearchBarProps) {
+export function PostSearchBar({
+  query,
+  onQueryChange,
+  onSearch,
+}: PostSearchBarProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    onSearch(); // ← 検索ボタンを押したときに実行
   };
 
   return (

@@ -2,17 +2,35 @@
 
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import PostCard from '@/components/post/PostCard';
+import PostCard, { Post } from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
-import { Post } from '@/features/search/Post';
 import { usePostSearch } from '@/features/search/usePostSearch';
 
-// 仮データ
-const initialPosts = [
-  new Post(1, 'これはサンプルの投稿です。', 'プログラミング', 10, '/images/posts/sample.jpg'),
-  new Post(2, 'これは別のサンプルの投稿です。', '読書', 5),
-  new Post(3, 'これはさらに別のサンプルの投稿です。', '旅行', 8),
+// 仮データ（PostCardと同じPost型を使用）
+const initialPosts: Post[] = [
+  {
+    id: 1,
+    content: 'これはサンプルの投稿です。',
+    hobby: 'プログラミング',
+    likes: 10,
+    createdAt: '2026-11-28T10:00:00Z',
+    imageUrl: '/images/posts/sample.jpg',
+  },
+  {
+    id: 2,
+    content: 'これは別のサンプルの投稿です。',
+    hobby: '読書',
+    likes: 5,
+    createdAt: '2026-11-29T15:30:00Z',
+  },
+  {
+    id: 3,
+    content: 'これはさらに別のサンプルの投稿です。',
+    hobby: '旅行',
+    likes: 8,
+    createdAt: '2026-11-30T09:00:00Z',
+  },
 ];
 
 const hobbies = ['すべて', 'プログラミング', '読書', '旅行'];
@@ -21,6 +39,7 @@ export default function Search_Home() {
   const {
     query,
     setQuery,
+    executeSearch,
     selectedHobby,
     setSelectedHobby,
     sortBy,
@@ -37,13 +56,11 @@ export default function Search_Home() {
 
         <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
           <div className="mx-auto max-w-3xl space-y-6">
-            <div className="text-center">
-              <h1 className="text-3xl font-semibold tracking-tight">
-                探すホーム
-              </h1>
-            </div>
-
-            <PostSearchBar query={query} onQueryChange={setQuery} />
+            <PostSearchBar
+              query={query}
+              onQueryChange={setQuery}
+              onSearch={executeSearch}
+            />
 
             <PostFilterBar
               hobbies={hobbies}

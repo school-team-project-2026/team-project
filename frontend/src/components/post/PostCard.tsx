@@ -1,11 +1,12 @@
 import Image from "next/image";
 import { BiHeart, BiComment, BiShare } from "react-icons/bi";
 
-type Post = {
+export type Post = {
     id: number;
     content: string;
     hobby: string;
     likes: number;
+    createdAt?: Date | string; // 新着順ソート用に追加（?付きなので既存コードでもエラーにならない）
     imageUrl?: string;
 };
 
