@@ -24,6 +24,11 @@ TARGET_TO_MODE = {
     "楽器を弾くこと": "perform",
     "自分で音楽を演奏すること": "perform",
     "楽器を自分で演奏すること": "perform",
+    "楽器演奏": "perform",
+    "楽器の演奏": "perform",
+    "楽器を演奏する": "perform",
+    "楽器を演奏する趣味": "perform",
+    "自分で楽器を演奏する趣味": "perform",
 }
 
 

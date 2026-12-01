@@ -166,3 +166,63 @@ def test_equal_similarity_is_sorted_by_candidate_id() -> None:
     ids = [entry.scored_candidate.candidate.id for entry in result.eligible]
 
     assert ids == [1, 2]
+
+
+def test_instrument_performance_alias_deprioritizes_match() -> None:
+    candidates = [
+        make_scored_candidate(1, "バンドでの合奏", ["perform"], 0.95),
+        make_scored_candidate(2, "ジャズ鑑賞", ["listen"], 0.90),
+        make_scored_candidate(3, "DTMでの作曲", ["create"], 0.85),
+        make_scored_candidate(4, "お菓子作り", ["create"], 0.80),
+        make_scored_candidate(5, "ボルダリング", ["participate"], 0.75),
+    ]
+
+    preferences = [
+        make_preference("楽器演奏", "low_interest"),
+    ]
+
+    result = rank_candidates(candidates, preferences)
+
+    assert [entry.scored_candidate.candidate.name for entry in result.eligible] == [
+        "ジャズ鑑賞",
+        "DTMでの作曲",
+        "お菓子作り",
+        "ボルダリング",
+    ]
+
+    assert [
+        entry.scored_candidate.candidate.name for entry in result.deprioritized
+    ] == ["バンドでの合奏"]
+
+    assert result.held == []
+    assert result.excluded == []
+
+
+def test_instrument_performance_alias_excludes_only_match() -> None:
+    candidates = [
+        make_scored_candidate(1, "バンドでの合奏", ["perform"], 0.95),
+        make_scored_candidate(2, "ジャズ鑑賞", ["listen"], 0.90),
+        make_scored_candidate(3, "DTMでの作曲", ["create"], 0.85),
+        make_scored_candidate(4, "お菓子作り", ["create"], 0.80),
+        make_scored_candidate(5, "ボルダリング", ["participate"], 0.75),
+    ]
+
+    preferences = [
+        make_preference("楽器演奏", "avoid"),
+    ]
+
+    result = rank_candidates(candidates, preferences)
+
+    assert [entry.scored_candidate.candidate.name for entry in result.eligible] == [
+        "ジャズ鑑賞",
+        "DTMでの作曲",
+        "お菓子作り",
+        "ボルダリング",
+    ]
+
+    assert [entry.scored_candidate.candidate.name for entry in result.excluded] == [
+        "バンドでの合奏"
+    ]
+
+    assert result.held == []
+    assert result.deprioritized == []
