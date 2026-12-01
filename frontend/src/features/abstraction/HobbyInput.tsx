@@ -1,14 +1,14 @@
 "use client";
+import { useRouter } from "next/navigation";
 import {useState} from "react";
-import AnalysisResult from "./AnalysisResult";
 import { fetchRecommendations } from "./api";
-import type { RecommendationResponse } from "./types";
 
 
 export default function HobbyInput(){
+    const router = useRouter();
+
     const [hobby, setHobby] = useState("");
     const [reason, setReason ] = useState("");
-    const [result, setResult] = useState<RecommendationResponse | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +22,6 @@ export default function HobbyInput(){
 
         setIsLoading(true);
         setError(null);
-        setResult(null);
 
         try{
             const data = await fetchRecommendations({
@@ -30,7 +29,16 @@ export default function HobbyInput(){
                 liked_aspects: reason.trim() || undefined,
             });
 
-            setResult(data);
+            sessionStorage.setItem(
+                "abstractionResult",
+                JSON.stringify({
+                    hobby: hobby.trim(),
+                    reason: reason.trim(),
+                    result: data,
+                })
+            );
+
+            router.push("/abstraction/result");
         }catch (error) {
             if (error instanceof Error){
                 setError(error.message);
@@ -133,14 +141,6 @@ export default function HobbyInput(){
                     </p>
                 )}
             </div>
-
-            {result &&(
-                <div className="mt-6">
-                    <AnalysisResult
-                        result={result}
-                    />
-                </div>
-            )}
         </section>
     )
 }
