@@ -63,7 +63,8 @@ export const Sidebar: React.FC = () => {
             <nav className="flex-1 py-4 overflow-y-auto">
                 <ul className="space-y-1 px-2">
                     {SIDEBAR_ITEMS.map((item) => {
-                        const isActive = currentPath === item.href;
+                        const isActive = currentPath === item.href ||
+                        (item.href !== "/" && currentPath.startsWith(`${item.href}/`));
                         return (
                             <li key={item.id}>
                                 <a href={item.href}
