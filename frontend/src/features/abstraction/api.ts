@@ -9,19 +9,37 @@ const API_BASE_URL =
 export async function fetchRecommendations(
   data: RecommendationRequest
 ): Promise<RecommendationResponse> {
-  const response = await fetch(
-    `${API_BASE_URL}/recommendations`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    }
-  );
+  let response: Response;
+  
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/recommendations`,
+      {
+        method:"POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      }
+    );
+  }catch {
+    throw new Error("サーバーとの通信に失敗しました。");
+  }
 
   if (!response.ok) {
-    throw new Error("分析に失敗しました");
+    switch (response.status) {
+      case 422:
+        throw new Error("入力内容を確認してください。");
+
+      case 503:
+        throw new Error("現在、分析サービスを利用できません。時間をおいて再度お試しください。");
+
+      case 500:
+        throw new Error("処理中にエラーが発生しました。");
+      
+        default:
+          throw new Error("分析に失敗しました。");
+    }
   }
 
   return await response.json();

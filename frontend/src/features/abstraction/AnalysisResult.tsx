@@ -40,24 +40,20 @@ export default function AnalysisResult({
                     </h3>
 
                     <div className="space-y-3">
-                        {recommendations.map((recommendation) => (
-                            <div 
-                                key={recommendation.candidate_id}
-                                className="rounded-lg border border-gray-200 p-4"
-                            >
-                                <h4 className="font-bold text-gray-900">
-                                    {recommendation.name}
-                                </h4>
-
-                                <p className="mb-2 text-xs text-gray-500">
-                                    {recommendation.domain}
-                                </p>
-
-                                <p className="text-sm text-gray-600">
-                                    {recommendation.reason}
-                                </p>
-                            </div>
-                        ))}
+                        {recommendations.length === 0 ? (
+                            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+                                条件に合う趣味が見つかりませんでした。
+                                入力内容を変更して、もう一度お試しください。
+                            </p>
+                        ) : (
+                            recommendations.map((recommendation) => (
+                                <div key={recommendation.candidate_id}>
+                                    <h4>{recommendation.name}</h4>
+                                    <p>{recommendation.domain}</p>
+                                    <p>{recommendation.reason}</p>
+                                </div>
+                            ))
+                        )}
                     </div>
                 </div>
             </div>

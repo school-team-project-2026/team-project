@@ -6,17 +6,16 @@ export type RecommendationRequest = {
 export type Analysis = {
     summary: string;
     features: string[];
-    basis: string;
+    basis: "user_comment" | "general_characteristics";
 };
 
 export type Recommendation = {
     candidate_id: number;
     name: string;
     domain: string;
-    recommendation_type: string;
+    recommendation_type: "same_genre" | "cross_genre" | "adventure";
     reason: string;
 };
-
 export type RecommendationResponse = {
     analysis: Analysis;
     recommendations: Recommendation[];
