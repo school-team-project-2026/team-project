@@ -114,6 +114,11 @@ def test_ambiguous_target_is_not_guessed() -> None:
         "自分で音楽を演奏すること",
         "楽器を自分で演奏すること",
         "自分で 楽器を 演奏すること",
+        "楽器演奏",
+        "楽器の演奏",
+        "楽器を演奏する",
+        "楽器を演奏する趣味",
+        "自分で楽器を演奏する趣味",
     ],
 )
 def test_perform_target_variations(target: str) -> None:
