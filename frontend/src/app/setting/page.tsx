@@ -1,7 +1,38 @@
+'use client';
+
+import { useState } from 'react';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
+import { SettingsSubNav } from '@/features/settings/SettingsSubNav';
+import { ProfileSummaryCard } from '@/features/settings/ProfileSummaryCard';
+import { AccountSection } from '@/features/settings/AccountSection';
+import { NotificationSection } from '@/features/settings/NotificationSection';
+import { PrivacySection } from '@/features/settings/PrivacySection';
+import { DisplaySection } from '@/features/settings/DisplaySection';
+import { DangerZoneCard } from '@/features/settings/DangerZoneCard';
+import { SettingsModal } from '@/features/settings/SettingsModal';
+import { useUserSettings } from '@/features/settings/useUserSettings';
 
-export default function Setting_Home() {
+export default function SettingsPage() {
+  const [activeMenu, setActiveMenu] = useState('account');
+  const {
+    settings,
+    isSaving,
+    activeModal,
+    openModal,
+    closeModal,
+    applyChange,
+    resetAll,
+  } = useUserSettings();
+
+  const handleSelectMenu = (menuId: string) => {
+    setActiveMenu(menuId);
+    const target = document.getElementById(`section-${menuId}`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="flex h-dvh flex-col">
       <Header />
@@ -10,13 +41,84 @@ export default function Setting_Home() {
         <Sidebar />
 
         <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
-          <div className="text-center">
-            <h1 className="text-3xl font-semibold tracking-tight">
-              設定ホーム
-            </h1>
+          <div className="mx-auto max-w-5xl space-y-6">
+            {/* ヘッダータイトルと保存ステータス */}
+            <div className="flex items-start justify-between">
+              <div>
+                <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                  設定
+                </h1>
+                <p className="mt-1 text-sm text-zinc-500">
+                  アカウントとHobbySNSの使い方を管理します。
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isSaving ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'
+                  }`}
+                />
+                {isSaving ? '保存中...' : 'すべて保存済み'}
+              </span>
+            </div>
+
+            {/* 2カラムコンテンツ */}
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+              <SettingsSubNav
+                activeMenu={activeMenu}
+                onSelectMenu={handleSelectMenu}
+              />
+
+              <div className="flex-1 space-y-6">
+                <ProfileSummaryCard
+                  settings={settings}
+                  onEdit={() => openModal('profile')}
+                />
+
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <AccountSection
+                    settings={settings}
+                    onOpenModal={openModal}
+                  />
+                  <NotificationSection
+                    settings={settings}
+                    onToggle={(key) =>
+                      applyChange(settings.toggleNotification(key))
+                    }
+                  />
+                  <PrivacySection
+                    settings={settings}
+                    onTogglePrivate={() =>
+                      applyChange(settings.togglePrivateAccount())
+                    }
+                    onOpenModal={openModal}
+                  />
+                  <DisplaySection
+                    settings={settings}
+                    onOpenModal={openModal}
+                  />
+                </div>
+
+                <DangerZoneCard
+                  onConfirmClick={() => openModal('deleteAccount')}
+                />
+              </div>
+            </div>
           </div>
         </main>
       </div>
+
+      {/* 編集モーダル */}
+      <SettingsModal
+        modalType={activeModal}
+        settings={settings}
+        onUpdate={applyChange}
+        onReset={() => {
+          resetAll();
+          alert('アカウントデータを削除しました。');
+        }}
+        onClose={closeModal}
+      />
     </div>
   );
 }
