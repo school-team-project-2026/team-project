@@ -1,5 +1,7 @@
+"use client";
+
 import Image from "next/image";
-import { BiHeart, BiComment, BiShare } from "react-icons/bi";
+import { BiHeart, BiSolidHeart, BiComment, BiShare } from "react-icons/bi";
 
 export type Post = {
     id: number;
@@ -13,9 +15,11 @@ export type Post = {
 // 親コンポーネントから受け取るデータ型指定
 type PostCardProps = {
     post: Post;
+    isLiked?: boolean;
+    onLike?: (id: number) => void;
 };
 
-function PostCard({ post }: PostCardProps) {
+function PostCard({ post, isLiked = false, onLike, }: PostCardProps) {
     return (
         <article className="w-full rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
 
@@ -52,10 +56,18 @@ function PostCard({ post }: PostCardProps) {
             <div className="flex items-center gap-5 border-t border-gray-100 pt-3">
                 <button
                     type="button"
-                    className="flex items-center gap-2 text-gray-500 hover:text-red-500"
+                    onClick={() => onLike?.(post.id)}
+                    aria-pressed={isLiked}
+                    className={`flex items-center gap-2 hover:text-red-500 ${
+                        isLiked ? "text-red-500" : "text-gray-500"
+                    }`}
                     aria-label="いいね"
                 >
-                    <BiHeart size={20} />
+                    {isLiked ? (
+                        <BiSolidHeart size={20} />
+                    ) : (
+                        <BiHeart size={20} />
+                    )}
                     <span className="text-sm">{post.likes}</span>
                 </button>
 
