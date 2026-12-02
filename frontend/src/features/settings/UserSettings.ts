@@ -7,6 +7,7 @@ export type EditModalType =
   | 'profile'
   | 'username'
   | 'email'
+  | 'verifyEmail' // ★ 未確認メールの認証用モーダルを追加
   | 'password'
   | 'messagePolicy'
   | 'blockedUsers'
@@ -16,6 +17,14 @@ export type EditModalType =
   | 'deleteAccount'
   | null;
 
+// ★ ローカル（ブラウザ）に保存する表示設定
+export interface LocalDisplaySettings {
+  theme: ThemeOption;
+  language: string;
+  fontSize: FontSizeOption;
+}
+
+// ★ データベース（サーバー）に保存するユーザー設定
 export interface UserSettingsData {
   name: string;
   username: string;
@@ -30,22 +39,25 @@ export interface UserSettingsData {
     messagePolicy: MessagePolicy;
     blockedUsers: string[];
   };
-  display: {
-    theme: ThemeOption;
-    language: string;
-    fontSize: FontSizeOption;
-  };
+  display: LocalDisplaySettings;
 }
 
 export class UserSettings {
   constructor(public readonly data: UserSettingsData) {}
 
-  static fromJSON(json: string, fallback: UserSettingsData): UserSettings {
+  static fromLocalStorage(
+    localJson: string | null,
+    dbData: UserSettingsData
+  ): UserSettings {
+    if (!localJson) return new UserSettings(dbData);
     try {
-      const parsed = JSON.parse(json);
-      return new UserSettings({ ...fallback, ...parsed });
+      const parsedDisplay = JSON.parse(localJson) as Partial<LocalDisplaySettings>;
+      return new UserSettings({
+        ...dbData,
+        display: { ...dbData.display, ...parsedDisplay },
+      });
     } catch {
-      return new UserSettings(fallback);
+      return new UserSettings(dbData);
     }
   }
 
@@ -59,7 +71,7 @@ export class UserSettings {
   }
 
   getEmailStatusLabel(): string {
-    return this.data.isEmailVerified ? '確認済み' : '未確認';
+    return this.data.isEmailVerified ? '確認済み' : '未確認（認証する）';
   }
 
   getMessagePolicyLabel(): string {
@@ -85,6 +97,7 @@ export class UserSettings {
   }
 
   updateProfile(name: string, bio: string): UserSettings {
+    // TODO: バックエンドAPI連携（PATCH /api/users/me/profile）でDBのプロフィール情報を更新する
     return new UserSettings({
       ...this.data,
       name: name.trim() || this.data.name,
@@ -93,6 +106,7 @@ export class UserSettings {
   }
 
   updateUsername(username: string): UserSettings {
+    // TODO: バックエンドAPI連携（PATCH /api/users/me/username）で重複チェックとDB更新を行う
     const cleaned = username.trim().replace(/^@+/, '');
     return new UserSettings({
       ...this.data,
@@ -100,15 +114,28 @@ export class UserSettings {
     });
   }
 
+  // ★ 指摘①対応：メール変更直後は「未確認（false）」にし、認証メール送信フローへ繋ぐ
   updateEmail(email: string): UserSettings {
+    // TODO: バックエンドAPI連携（POST /api/auth/email/change-request）で仮メールアドレスをDBに保存し、認証メール（トークン付きURLまたは認証コード）を送信する
     return new UserSettings({
       ...this.data,
       email: email.trim(),
+      isEmailVerified: false,
+    });
+  }
+
+  // ★ メール認証完了後に呼び出すメソッド
+  verifyEmail(): UserSettings {
+    // TODO: バックエンドAPI連携（POST /api/auth/email/verify）でトークン/コードを検証し、DBの isEmailVerified を true に更新する
+    return new UserSettings({
+      ...this.data,
       isEmailVerified: true,
     });
   }
 
+  // ★ 指摘②対応：バックエンドの認証基盤と連携する必要があることを明記
   updatePassword(): UserSettings {
+    // TODO: バックエンドAPI連携（PUT /api/auth/password）で現在のパスワード検証・新パスワードのハッシュ化保存・DBの更新日時記録を行う必要がある
     return new UserSettings({
       ...this.data,
       passwordLastUpdated: 'たった今',
@@ -116,6 +143,7 @@ export class UserSettings {
   }
 
   toggleNotification(key: NotificationKey): UserSettings {
+    // TODO: バックエンドAPI連携（PATCH /api/users/me/settings/notifications）でDBの通知設定を更新する
     return new UserSettings({
       ...this.data,
       notifications: {
@@ -126,6 +154,7 @@ export class UserSettings {
   }
 
   togglePrivateAccount(): UserSettings {
+    // TODO: バックエンドAPI連携（PATCH /api/users/me/settings/privacy）でDBの公開設定を更新する
     return new UserSettings({
       ...this.data,
       privacy: {
@@ -136,6 +165,7 @@ export class UserSettings {
   }
 
   updateMessagePolicy(messagePolicy: MessagePolicy): UserSettings {
+    // TODO: バックエンドAPI連携（PATCH /api/users/me/settings/privacy）でDBのメッセージ受信範囲を更新する
     return new UserSettings({
       ...this.data,
       privacy: { ...this.data.privacy, messagePolicy },
@@ -143,10 +173,15 @@ export class UserSettings {
   }
 
   blockUser(username: string): UserSettings {
+    // TODO: バックエンドAPI連携（POST /api/users/me/blocks）でDBのブロックテーブルに追加する
     const formatted = username.trim().startsWith('@')
       ? username.trim()
       : `@${username.trim()}`;
-    if (!formatted || formatted === '@' || this.data.privacy.blockedUsers.includes(formatted)) {
+    if (
+      !formatted ||
+      formatted === '@' ||
+      this.data.privacy.blockedUsers.includes(formatted)
+    ) {
       return this;
     }
     return new UserSettings({
@@ -159,6 +194,7 @@ export class UserSettings {
   }
 
   unblockUser(targetUser: string): UserSettings {
+    // TODO: バックエンドAPI連携（DELETE /api/users/me/blocks/:username）でDBのブロックテーブルから削除する
     return new UserSettings({
       ...this.data,
       privacy: {
@@ -170,6 +206,7 @@ export class UserSettings {
     });
   }
 
+  // 以下3つはローカル（ブラウザ）保存対象の表示設定
   updateTheme(theme: ThemeOption): UserSettings {
     return new UserSettings({
       ...this.data,

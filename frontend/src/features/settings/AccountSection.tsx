@@ -145,6 +145,20 @@ export function AccountSection({
         value="変更"
         onClick={() => onOpenModal('password')}
       />
+      <SettingsLinkRow //追加
+        icon={BiEnvelope}
+        title="メールアドレス"
+        description={
+          settings.data.isEmailVerified
+            ? 'ログインと重要なお知らせに使用'
+            : `${settings.data.email} に認証メールを送信済みです`
+        }
+        value={settings.getEmailStatusLabel()}
+        onClick={() =>
+          onOpenModal(settings.data.isEmailVerified ? 'email' : 'verifyEmail')
+        }
+      />
+
     </SettingsCard>
   );
 }

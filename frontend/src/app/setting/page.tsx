@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
 import { SettingsSubNav } from '@/features/settings/SettingsSubNav';
@@ -14,15 +15,17 @@ import { SettingsModal } from '@/features/settings/SettingsModal';
 import { useUserSettings } from '@/features/settings/useUserSettings';
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [activeMenu, setActiveMenu] = useState('account');
   const {
     settings,
     isSaving,
+    saveError,
     activeModal,
     openModal,
     closeModal,
     applyChange,
-    resetAll,
+    deleteAccount,
   } = useUserSettings();
 
   const handleSelectMenu = (menuId: string) => {
@@ -43,7 +46,7 @@ export default function SettingsPage() {
         <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
           <div className="mx-auto max-w-5xl space-y-6">
             {/* ヘッダータイトルと保存ステータス */}
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
                   設定
@@ -52,15 +55,31 @@ export default function SettingsPage() {
                   アカウントとHobbySNSの使い方を管理します。
                 </p>
               </div>
+
               <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    isSaving ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'
+                    saveError
+                      ? 'bg-red-500'
+                      : isSaving
+                        ? 'animate-pulse bg-amber-500'
+                        : 'bg-emerald-500'
                   }`}
                 />
-                {isSaving ? '保存中...' : 'すべて保存済み'}
+                {saveError
+                  ? '保存失敗'
+                  : isSaving
+                    ? '保存中...'
+                    : 'すべて保存済み'}
               </span>
             </div>
+
+            {/* DB保存エラー発生時の通知バナー */}
+            {saveError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-600">
+                {saveError}
+              </div>
+            )}
 
             {/* 2カラムコンテンツ */}
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -113,9 +132,12 @@ export default function SettingsPage() {
         modalType={activeModal}
         settings={settings}
         onUpdate={applyChange}
-        onReset={() => {
-          resetAll();
-          alert('アカウントデータを削除しました。');
+        onDeleteAccount={async () => {
+          const isDeleted = await deleteAccount();
+          if (isDeleted) {
+            alert('アカウントを削除しました。トップページへ移動します。');
+            router.push('/');
+          }
         }}
         onClose={closeModal}
       />

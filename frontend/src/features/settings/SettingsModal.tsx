@@ -14,7 +14,7 @@ interface SettingsModalProps {
   modalType: EditModalType;
   settings: UserSettings;
   onUpdate: (nextSettings: UserSettings) => void;
-  onReset: () => void;
+  onDeleteAccount: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -22,6 +22,7 @@ const TITLES: Record<Exclude<EditModalType, null>, string> = {
   profile: 'プロフィール編集',
   username: 'ユーザー名の変更',
   email: 'メールアドレスの変更',
+  verifyEmail: 'メールアドレスの認証',
   password: 'パスワードの変更',
   messagePolicy: 'メッセージの受信設定',
   blockedUsers: 'ブロック中のユーザー管理',
@@ -77,7 +78,7 @@ export function SettingsModal({
   modalType,
   settings,
   onUpdate,
-  onReset,
+  onDeleteAccount,
   onClose,
 }: SettingsModalProps) {
   const [inputs, setInputs] = useState(['', '', '']);
@@ -213,7 +214,7 @@ export function SettingsModal({
         )}
         {!isSelectModal && modalType !== 'blockedUsers' && (
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (modalType === 'profile') {
                 if (!inputs[0].trim()) {
@@ -232,6 +233,11 @@ export function SettingsModal({
                   return setError('正しいメールアドレスを入力してください。');
                 }
                 saveAndClose(settings.updateEmail(inputs[0]));
+              } else if (modalType === 'verifyEmail') {
+                if (!/^\d{6}$/.test(inputs[0])) {
+                  return setError('6桁の認証コードを入力してください（仮コード: 123456）。');
+                }
+                saveAndClose(settings.verifyEmail());
               } else if (modalType === 'password') {
                 if (!inputs[0]) {
                   return setError('現在のパスワードを入力してください。');
@@ -244,7 +250,7 @@ export function SettingsModal({
                 }
                 saveAndClose(settings.updatePassword());
               } else if (isDeleteModal) {
-                onReset();
+                await onDeleteAccount();
                 onClose();
               }
             }}
@@ -285,13 +291,37 @@ export function SettingsModal({
             )}
 
             {modalType === 'email' && (
-              <input
-                type="email"
-                value={inputs[0]}
-                onChange={(e) => setField(0, e.target.value)}
-                placeholder="example@email.com"
-                className={INPUT_CLASS}
-              />
+              <div className="space-y-2">
+                <input
+                  type="email"
+                  value={inputs[0]}
+                  onChange={(e) => setField(0, e.target.value)}
+                  placeholder="example@email.com"
+                  className={INPUT_CLASS}
+                />
+                <p className="text-xs text-zinc-400">
+                  変更後は「未確認」となり、新しいアドレスへのメール認証が必要です。
+                </p>
+              </div>
+            )}
+
+            {modalType === 'verifyEmail' && (
+              <div className="space-y-2.5">
+                <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <strong className="text-zinc-900 dark:text-zinc-200">
+                    {settings.data.email}
+                  </strong>{' '}
+                  宛に送信された6桁の認証コードを入力してください（開発用テストは任意の6桁数字で完了します）。
+                </p>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={inputs[0]}
+                  onChange={(e) => setField(0, e.target.value)}
+                  placeholder="123456"
+                  className={INPUT_CLASS}
+                />
+              </div>
             )}
 
             {modalType === 'password' &&
@@ -342,7 +372,11 @@ export function SettingsModal({
                     : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >
-                {isDeleteModal ? '削除する' : '保存する'}
+                {isDeleteModal
+                  ? 'アカウントを削除'
+                  : modalType === 'verifyEmail'
+                    ? '認証を完了する'
+                    : '保存する'}
               </button>
             </div>
           </form>
