@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Post } from '@/components/post/PostCard';
-import { PostSearcher, SortOption } from './PostSearcher';
+import type { Post } from '@/components/post/PostCard';
+import { PostSearcher, type SortOption } from './PostSearcher';
 
 const HISTORY_KEY = 'hobbysns_search_history_v1';
 const MAX_HISTORY = 5;

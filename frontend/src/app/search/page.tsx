@@ -1,12 +1,13 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import PostCard, { Post } from '@/components/post/PostCard';
+import PostCard, { type Post } from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
-import { mockPosts } from '@/features/sns/mockPosts'; // ← 実際のパスに合わせてください
+import { mockPosts } from '@/features/sns/mockPosts';
 
 // 既存の仮データ
 const initialPosts: Post[] = [
@@ -43,10 +44,15 @@ const allPosts: Post[] = [
   })),
 ];
 
-// 両方のデータに含まれる趣味をすべてタブに表示
-const hobbies = ['すべて', 'プログラミング', '読書', '旅行', '写真撮影', '料理'];
-
 export default function Search_Home() {
+  // 投稿データから重複を排除して趣味カテゴリを動的生成
+  const hobbies = useMemo(() => {
+    const uniqueHobbies = Array.from(
+      new Set(allPosts.map((post) => post.hobby).filter(Boolean))
+    );
+    return ['すべて', ...uniqueHobbies];
+  }, []);
+
   const {
     query,
     setQuery,

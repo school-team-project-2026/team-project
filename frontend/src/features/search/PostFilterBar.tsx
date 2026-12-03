@@ -1,5 +1,5 @@
 import { BiReset } from 'react-icons/bi';
-import { SortOption } from './PostSearcher';
+import type { SortOption } from './PostSearcher';
 
 interface PostFilterBarProps {
   hobbies: string[];
@@ -67,3 +67,4 @@ export function PostFilterBar({
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { BiHistory, BiX } from 'react-icons/bi';
 
 interface PostSearchBarProps {
@@ -36,7 +36,7 @@ export function PostSearchBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     onSearch();
     setIsOpen(false);
@@ -44,9 +44,10 @@ export function PostSearchBar({
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <form onSubmit={handleSubmit} className="flex w-full gap-2">
+      <form role="search" onSubmit={handleSubmit} className="flex w-full gap-2">
         <input
           type="search"
+          aria-label="投稿を検索"
           value={query}
           onFocus={() => setIsOpen(true)}
           onClick={() => setIsOpen(true)}
