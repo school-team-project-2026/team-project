@@ -134,20 +134,6 @@ export function AccountSection({
       <SettingsLinkRow
         icon={BiEnvelope}
         title="メールアドレス"
-        description="ログインと重要なお知らせに使用"
-        value={settings.getEmailStatusLabel()}
-        onClick={() => onOpenModal('email')}
-      />
-      <SettingsLinkRow
-        icon={BiKey}
-        title="パスワード"
-        description={`最終更新 : ${settings.data.passwordLastUpdated}`}
-        value="変更"
-        onClick={() => onOpenModal('password')}
-      />
-      <SettingsLinkRow //追加
-        icon={BiEnvelope}
-        title="メールアドレス"
         description={
           settings.data.isEmailVerified
             ? 'ログインと重要なお知らせに使用'
@@ -158,7 +144,13 @@ export function AccountSection({
           onOpenModal(settings.data.isEmailVerified ? 'email' : 'verifyEmail')
         }
       />
-
+      <SettingsLinkRow
+        icon={BiKey}
+        title="パスワード"
+        description={`最終更新 : ${settings.data.passwordLastUpdated}`}
+        value="変更"
+        onClick={() => onOpenModal('password')}
+      />
     </SettingsCard>
   );
 }
