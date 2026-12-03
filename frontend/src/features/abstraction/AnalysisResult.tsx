@@ -1,4 +1,5 @@
 import type {RecommendationResponse } from "./types";
+import Link from "next/link";
 
 type AnalysisResultProps = {
     result: RecommendationResponse;
@@ -35,9 +36,9 @@ export default function AnalysisResult({
                 </div>
 
                 <div className="mt-6">
-                    <h3 className="mb-4 text-lg font-bold text-gray-900">
+                    <h2 className="mb-4 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                         おすすめの趣味
-                    </h3>
+                    </h2>
 
                     <div className="space-y-3">
                         {recommendations.length === 0 ? (
@@ -47,10 +48,26 @@ export default function AnalysisResult({
                             </p>
                         ) : (
                             recommendations.map((recommendation) => (
-                                <div key={recommendation.candidate_id}>
-                                    <h4>{recommendation.name}</h4>
-                                    <p>{recommendation.domain}</p>
-                                    <p>{recommendation.reason}</p>
+                                <div 
+                                    key={recommendation.candidate_id}
+                                    className="rounded-xl border-gray-200 bg-white p-5 ahadow-sm"
+                                >
+                                    <h4 className="text-xl font-bold tracking-tight text-gray-900">
+                                        {recommendation.name}
+                                    </h4>
+                                    <p className="mt-1 text-xs font-medium text-gray-500">
+                                        {recommendation.domain}
+                                    </p>
+                                    <p className="mt-3 text-sm leading-relaxed text-gray-600">
+                                        {recommendation.reason}
+                                    </p>
+                                    <Link
+                                        href={`/search?query=${encodeURIComponent(recommendation.name)}`}
+                                        className="mt-3 flex items-center justify-end gap-1 text-sm text-zinc-500 transition-colors hover:text-indigo-600 hover:underline dark:text-zinc-400"
+                                    >
+                                        関連する投稿を見る
+                                        <span aria-hidden="true">→</span>
+                                    </Link>
                                 </div>
                             ))
                         )}

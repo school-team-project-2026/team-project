@@ -2,9 +2,9 @@ import { useState, useMemo } from 'react';
 import { Post } from '@/components/post/PostCard';
 import { PostSearcher, SortOption } from './PostSearcher';
 
-export function usePostSearch(initialPosts: Post[]) {
-  const [query, setQuery] = useState('');
-  const [submittedQuery, setSubmittedQuery] = useState('');
+export function usePostSearch(initialPosts: Post[], initialQuery: string="") {
+  const [query, setQuery] = useState(initialQuery);
+  const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
   const [selectedHobby, setSelectedHobby] = useState('すべて');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 

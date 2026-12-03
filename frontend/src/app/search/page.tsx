@@ -6,6 +6,8 @@ import PostCard, { Post } from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
+import { useSearchParams } from "next/navigation";
+import {Suspense } from "react"; 
 
 // 仮データ（PostCardと同じPost型を使用）
 const initialPosts: Post[] = [
@@ -35,7 +37,19 @@ const initialPosts: Post[] = [
 
 const hobbies = ['すべて', 'プログラミング', '読書', '旅行'];
 
-export default function Search_Home() {
+function SearchContent() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("query") ?? "";
+
+  return (
+    <SearchScreen
+      key={initialQuery}
+      initialQuery={initialQuery}
+    />    
+  );
+}
+
+function SearchScreen({ initialQuery }: { initialQuery: string}) {
   const {
     query,
     setQuery,
@@ -45,7 +59,7 @@ export default function Search_Home() {
     sortBy,
     setSortBy,
     filteredPosts,
-  } = usePostSearch(initialPosts);
+  } = usePostSearch(initialPosts, initialQuery);
 
   return (
     <div className="flex h-dvh flex-col">
@@ -92,5 +106,13 @@ export default function Search_Home() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function Search_Home(){
+  return (
+    <Suspense fallback={<p>読み込み中...</p>}>
+      <SearchContent />
+    </Suspense>
   );
 }
