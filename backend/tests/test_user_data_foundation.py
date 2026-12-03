@@ -217,3 +217,26 @@ def test_user_deletion_preserves_invitation_history(
     assert invitation.used_by is None
     assert invitation.used_at == original_used_at
     assert invitation.used_at is not None
+
+
+def test_invitation_used_by_requires_used_at(
+    auth_db: Session,
+) -> None:
+    user = make_user(auth_db)
+
+    invitation = Invitation(
+        token_hash="d" * 64,
+        expires_at=datetime.now(UTC) + timedelta(days=7),
+        used_by=user.id,
+        used_at=None,
+    )
+
+    auth_db.add(invitation)
+
+    with pytest.raises(
+        IntegrityError,
+        match="ck_invitations_used_by_requires_used_at",
+    ):
+        auth_db.flush()
+
+    auth_db.rollback()
