@@ -8,7 +8,8 @@ import PostCard from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
-import { mockPosts } from '@/features/posts/mockPosts';
+import { usePosts } from '@/features/posts/PostProvider';
+import { getLikeCount, getHobbies } from "@/features/posts/utils";
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -19,12 +20,18 @@ function SearchContent() {
 
 function SearchScreen({ initialQuery }: { initialQuery: string }) {
   // 投稿データから重複を排除して趣味カテゴリを動的生成
+  const { posts, likedPostIds, toggleLike } = usePosts();
+
   const hobbies = useMemo(() => {
-    const uniqueHobbies = Array.from(
-      new Set(mockPosts.map((post) => post.hobby).filter(Boolean))
-    );
-    return ['すべて', ...uniqueHobbies];
-  }, []);
+    return ['すべて', ...getHobbies(posts)];
+  }, [posts]);
+
+  const searchablePosts = useMemo(() => {
+    return posts.map((post) => ({
+      ...post,
+      likes: getLikeCount(post, likedPostIds),
+    }));
+  }, [posts, likedPostIds]);
 
   const {
     query,
@@ -41,7 +48,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
     clearHistory,
     resetFilters,
     hasActiveFilters,
-  } = usePostSearch(mockPosts, initialQuery);
+  } = usePostSearch(searchablePosts, initialQuery);
 
   return (
     <div className="flex h-dvh flex-col">
@@ -84,7 +91,12 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
                 <div className="space-y-4">
                   {filteredPosts.length > 0 ? (
                     filteredPosts.map((post) => (
-                      <PostCard key={post.id} post={post} />
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        isLiked={likedPostIds.includes(post.id)}
+                        onLike={toggleLike}
+                      />
                     ))
                   ) : (
                     <div className="space-y-3 py-12 text-center">

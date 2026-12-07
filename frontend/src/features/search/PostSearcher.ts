@@ -1,6 +1,7 @@
-import type { Post } from '@/features/posts/types';
+import type { Post, SortOption } from '@/features/posts/types';
+import { sortPosts, filterPostsByHobby } from '@/features/posts/utils';
 
-export type SortOption = 'newest' | 'likes';
+export type { SortOption } from '@/features/posts/types';
 
 export class PostSearcher {
   constructor(private readonly posts: Post[]) {}
@@ -8,23 +9,17 @@ export class PostSearcher {
   search(query: string, hobby: string, sortBy: SortOption): Post[] {
     const trimmedQuery = query.trim().toLowerCase();
 
-    return this.posts
-      .filter((post) => {
-        const matchesQuery =
-          !trimmedQuery ||
-          post.content.toLowerCase().includes(trimmedQuery) ||
-          post.hobby.toLowerCase().includes(trimmedQuery);
+    const hobbyFilteredPosts = filterPostsByHobby(
+      this.posts,
+      hobby
+    );
 
-        const matchesHobby = hobby === 'すべて' || post.hobby === hobby;
+    const filteredPosts = hobbyFilteredPosts.filter((post) =>
+        !trimmedQuery ||
+        post.content.toLowerCase().includes(trimmedQuery) ||
+        post.hobby.toLowerCase().includes(trimmedQuery)
+      );
 
-        return matchesQuery && matchesHobby;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'likes') return b.likes - a.likes;
-        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        if (timeB !== timeA) return timeB - timeA;
-        return Number(b.id) - Number(a.id);
-      });
+    return sortPosts(filteredPosts, sortBy);
   }
 }

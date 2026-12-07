@@ -1,63 +1,45 @@
 "use client";
 
 import { useState } from "react";
-import type { Post } from "@/features/posts/types";
-import { mockPosts }from "../posts/mockPosts";
-import SnsPostInput from "./SnsPostInput";
 import SnsTimeline from "./SnsTimeline";
-
-type SortOption = "newest" | "popular";
+import { usePosts } from "@/features/posts/PostProvider";
+import PostForm from "../posts/PostForm";
+import type { SortOption } from "@/features/posts/types";
+import {
+    getLikeCount,
+    getHobbies,
+    sortPosts,
+    filterPostsByHobby,
+} from "@/features/posts/utils";
 
 export default function SnsFeed() {
-    const [posts, setPosts] = useState<Post[]>(mockPosts);
-    const [likedPostIds, setLikedPostIds] = useState<number[]>([]);
     const [sortBy, setSortBy] = useState<SortOption>("newest");
     const [selectedHobby, setSelectedHobby] = useState("すべて");
+    const {
+        posts,
+        likedPostIds,
+        addPost,
+        toggleLike,
+    } = usePosts();
 
-    const handleAddPost = (hobby: string, content: string) => {
-        const newPost: Post = {
-            id: Date.now(),
-            hobby: hobby,
-            content: content,
-            likes: 0,
-            createdAt: new Date(),
-        };
+    const hobbies = ["すべて", ...getHobbies(posts)];
 
-        setPosts((prevPosts) => [newPost, ...prevPosts]);
-    }
+    const filteredPosts = filterPostsByHobby(
+        posts,
+        selectedHobby
+    );
 
-    const handleLike = (id: number) => {
-        setLikedPostIds((prev) =>
-            prev.includes(id)
-            ? prev.filter((postId) => postId !== id)
-            : [...prev, id]
-        );
-    };
-
-    const hobbies = [
-        "すべて",
-        ...new Set(posts.map((post) => post.hobby)),
-    ];
-
-    const filteredPosts = posts.filter((post) => {
-        return selectedHobby === "すべて" ||
-            post.hobby === selectedHobby;
-    })
-
-    const sortedPosts = [...filteredPosts].sort((a,b) => {
-        if(sortBy === "popular") {
-            const likesA = a.likes + (likedPostIds.includes(a.id) ? 1 : 0);
-            const likesB = b.likes + (likedPostIds.includes(b.id) ? 1 : 0);
-
-            return likesB - likesA;
-        }
-
-        return b.id - a.id;
-    })
+    const sortedPosts = sortPosts(
+        filteredPosts.map((post) => ({
+            ...post,
+            likes: getLikeCount(post, likedPostIds),
+        })),
+        sortBy
+    );
 
     return (
         <div className="space-y-6">
-            <SnsPostInput onPost={handleAddPost} />
+            <PostForm onPost={addPost} />
             <div className="flex gap-2">
                 <button
                     type="button"
@@ -73,9 +55,9 @@ export default function SnsFeed() {
 
                 <button
                     type="button"
-                    onClick={() => setSortBy("popular")}
+                    onClick={() => setSortBy("likes")}
                     className={`rounded-lg px-4 py-2 text-sm ${
-                        sortBy === "popular"
+                        sortBy === "likes"
                             ? "bg-green-700 text-white"
                             : "bg-gray-100 text-gray-600"
                     }`}
@@ -104,7 +86,7 @@ export default function SnsFeed() {
             <SnsTimeline 
                 posts={sortedPosts}
                 likedPostIds={likedPostIds}
-                onLike={handleLike}
+                onLike={toggleLike}
             />
         </div>
     );

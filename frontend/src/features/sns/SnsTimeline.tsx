@@ -19,11 +19,7 @@ export default function SnsTimeline({ posts, likedPostIds, onLike, }: SnsTimelin
                 return(
                     <PostCard
                         key={post.id}
-                        post={{
-                            ...post,
-                            likes: post.likes + (isLiked ? 1 : 0),
-                        }}
-
+                        post={post}
                         isLiked={isLiked}
                         onLike={onLike}
                     />

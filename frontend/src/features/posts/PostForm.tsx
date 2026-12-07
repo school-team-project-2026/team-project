@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-type SnsPostInputProps = {
+type PostFormProps = {
     onPost: (hobby: string, content: string) => void;
 };
 
-export default function SnsPostInput({ onPost }: SnsPostInputProps) {
+export default function PostForm({ onPost }: PostFormProps) {
     const [hobby, setHobby] = useState("");
     const [content, setContent] = useState("");
 
@@ -56,7 +56,7 @@ export default function SnsPostInput({ onPost }: SnsPostInputProps) {
                         type="button"
                         disabled={!hobby.trim() || !content.trim()}
                         onClick={handleSubmit}
-                        className="rounded-lg bg-green-700 px-6 py-2 font-medium text-white hover:bg-green-800 disabled:cursor-not allowed disabled:opabity-50"
+                        className="rounded-lg bg-green-700 px-6 py-2 font-medium text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         投稿する
                     </button>

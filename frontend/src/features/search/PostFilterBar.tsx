@@ -29,6 +29,7 @@ export function PostFilterBar({
             <button
               key={hobby}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectHobby(isSelected ? null : hobby)}
               className={`rounded-full px-4 py-1.5 text-sm transition-colors ${
                 isSelected

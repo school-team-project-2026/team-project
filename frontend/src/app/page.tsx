@@ -1,10 +1,9 @@
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import PostCard from "@/components/post/PostCard";
 import WelcomeCard from "@/features/top/WelcomeCard";
 import PostInput from "@/features/top/PostInput";
 import RightSidebar from '@/features/top/RightSidebar';
-import { mockPosts } from '@/features/posts/mockPosts';
+import HomeTimeline from '@/features/top/HomeTimeline';
 
 
 export default function Home() {
@@ -39,11 +38,8 @@ export default function Home() {
                     新着投稿
                   </h2>
 
-                  <div className="space-y-4">
-                   {mockPosts.map((post) => (
-                     <PostCard key={post.id} post={post} />
-                    ))}
-                  </div>
+                  <HomeTimeline />
+                  
                 </section>
 
               </div>

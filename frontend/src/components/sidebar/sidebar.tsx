@@ -7,6 +7,7 @@ import { BiHome } from "react-icons/bi";
 import { BiSearchAlt2 } from "react-icons/bi";
 import { BiSolidCog } from "react-icons/bi";
 import { BiWorld } from "react-icons/bi";
+import Link from 'next/link';
 
 //型定義
 export interface SidebarItem {
@@ -67,7 +68,7 @@ export const Sidebar: React.FC = () => {
                         (item.href !== "/" && currentPath.startsWith(`${item.href}/`));
                         return (
                             <li key={item.id}>
-                                <a href={item.href}
+                                <Link href={item.href}
                                     className={`relative flex items-center justify-center sm:justify-start gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-all ${
                                         isActive
                                             ? 'bg-blue-600/10 text-blue-400 font-semibold'
@@ -97,7 +98,7 @@ export const Sidebar: React.FC = () => {
                                             {item.badge}
                                         </span>
                                     )}
-                                </a>
+                                </Link>
                             </li>
                         )
                     })}
