@@ -222,6 +222,126 @@ Swagger UI：
 OpenAPI：
 `http://localhost:8000/openapi.json`
 
+## Google OIDC認証
+
+### 開発環境
+
+Google認証を利用する場合は、プロジェクトルートの
+`.env` に以下の環境変数を設定する。
+
+```dotenv
+GOOGLE_CLIENT_ID=<development-client-id>
+GOOGLE_CLIENT_SECRET=<development-client-secret>
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
+FRONTEND_ORIGIN=http://localhost:3000
+AUTH_COOKIE_SECURE=false
+```
+
+実際のClient Secretやその他の秘密情報はGitにコミットしない。
+
+Google Cloud Consoleでは、ウェブアプリケーション用の
+OAuthクライアントを設定し、承認済みリダイレクトURIを
+GOOGLE_REDIRECT_URIと完全に一致させる。
+
+localhostでの開発時は、127.0.0.1とlocalhostを混在させない。
+
+AUTH_COOKIE_SECURE=falseは、ローカルHTTP開発環境専用とする。
+
+### 認証API
+
+| Method | Path | 用途 |
+|---|---|---|
+| POST | /auth/google/start | Google認証開始 |
+| GET | /auth/google/callback | Google認証結果の処理 |
+| GET | /auth/me | ログイン中のユーザー情報取得 |
+| POST | /auth/logout | ログアウト |
+
+Frontendから認証APIを呼び出す場合、
+Cookieの送受信を可能にするため、Fetchでは
+credentials: "include" を指定する。
+
+Google認証開始およびログアウト時には、
+X-Hobbix-CSRF: 1 ヘッダーを付与する。
+
+開発・Beta期間は新規登録に有効な招待トークンを必要とする。
+登録済みユーザーの再ログインには招待トークンは不要。
+
+### Cookieと配備構成
+
+セッションCookieは以下の方針で管理する。
+
+- HttpOnly
+- SameSite=Lax
+- ホスト限定Cookie（Domainを指定しない）
+- Path=/
+- 本番・Beta環境ではSecureを有効化
+
+FrontendとBackendは同一サイト内に配備する。
+異なるサイトに配備した場合、SameSite=Laxによって
+CookieがクロスサイトのAPI通信に送信されない可能性がある。
+
+推奨する配備構成は以下のいずれかとする。
+
+1. 同一オリジンでリバースプロキシを利用する
+2. 同一サイト内のサブドメインにFrontendとAPIを分離する
+
+サブドメイン分離の場合は、CORSの許可Originと
+FRONTEND_ORIGINをFrontendの公開Originに一致させる。
+
+Beta・本番環境ではHTTPSを利用し、
+AUTH_COOKIE_SECURE=trueとする。
+
+### HTTPS配備時の設定例
+
+以下は説明用のドメインであり、実際の配備先に合わせて変更する。
+
+```dotenv
+GOOGLE_REDIRECT_URI=https://api.hobbix.example/auth/google/callback
+FRONTEND_ORIGIN=https://hobbix.example
+AUTH_COOKIE_SECURE=true
+```
+
+Google Callbackの公開パスは
+/auth/google/callback とする。
+
+公開パスを変更する場合は、APIルーティング、
+Cookie Path、Settingsの検証を合わせて見直す。
+
+### 認証関連ログの取り扱い
+
+認可コード、state、nonce、PKCE code verifier、
+生のセッショントークン、招待トークン、
+Googleの各種トークンおよびClient Secretはログに記録しない。
+
+BackendではUvicornアクセスログのクエリ文字列を除外し、
+SQLAlchemyのバインドパラメーターの表示を抑制する。
+
+リバースプロキシ、PostgreSQL、DBドライバー、
+監視サービス等についても、Beta配備前に
+機密情報がログに残らないことを確認する。
+
+### エラー時の取り扱い
+
+認証用Cookieが重複した場合は、任意の値を選択せず、
+認証処理またはログアウト処理を拒否する。
+
+- Google Callback：invalid_flow
+- GET /auth/me：401
+- POST /auth/logout：400
+
+ログアウト時にCookieが存在しない場合や、
+対象セッションが既に失効している場合は204を返す。
+
+### Beta配備前の確認事項
+
+- HTTPSとSecure Cookieの確認
+- Frontend・APIの同一サイト配備
+- CORSおよびCSRFの実環境確認
+- Google Callback URLの一致
+- プロキシ・DB・監視基盤の機密ログ対策
+- 期限切れOIDC Flowの削除処理
+- 失効・期限切れセッションの保持期間と削除処理
+
 ## 推薦API
 
 ### POST /recommendations
