@@ -2,15 +2,8 @@
 
 import Image from "next/image";
 import { BiHeart, BiSolidHeart, BiComment, BiShare } from "react-icons/bi";
+import type { Post } from "@/features/posts/types";
 
-export type Post = {
-    id: number;
-    content: string;
-    hobby: string;
-    likes: number;
-    createdAt?: Date | string; // 新着順ソート用に追加（?付きなので既存コードでもエラーにならない）
-    imageUrl?: string;
-};
 
 // 親コンポーネントから受け取るデータ型指定
 type PostCardProps = {

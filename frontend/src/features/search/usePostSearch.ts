@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Post } from '@/components/post/PostCard';
+import type { Post } from '@/features/posts/types';
 import { PostSearcher, SortOption } from './PostSearcher';
 
 export function usePostSearch(initialPosts: Post[], initialQuery: string="") {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Post } from "@/components/post/PostCard";
-import { mockPosts }from "./mockPosts";
+import type { Post } from "@/features/posts/types";
+import { mockPosts }from "../posts/mockPosts";
 import SnsPostInput from "./SnsPostInput";
 import SnsTimeline from "./SnsTimeline";
 

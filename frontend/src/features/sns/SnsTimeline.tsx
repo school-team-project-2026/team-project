@@ -1,5 +1,5 @@
 import PostCard from "@/components/post/PostCard";
-import type { Post } from "@/components/post/PostCard";
+import type { Post } from "@/features/posts/types";
 
 type SnsTimelineProps = {
     posts: Post[];

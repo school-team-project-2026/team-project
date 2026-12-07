@@ -2,12 +2,13 @@
 
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import PostCard, { Post } from '@/components/post/PostCard';
+import PostCard from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
 import { useSearchParams } from "next/navigation";
 import {Suspense } from "react"; 
+import type { Post } from '@/features/posts/types';
 
 // 仮データ（PostCardと同じPost型を使用）
 const initialPosts: Post[] = [

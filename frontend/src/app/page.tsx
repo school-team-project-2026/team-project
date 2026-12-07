@@ -4,29 +4,8 @@ import PostCard from "@/components/post/PostCard";
 import WelcomeCard from "@/features/top/WelcomeCard";
 import PostInput from "@/features/top/PostInput";
 import RightSidebar from '@/features/top/RightSidebar';
+import { mockPosts } from '@/features/posts/mockPosts';
 
-//仮データ
-const posts = [
-  {
-    id: 1,
-    content: 'これはサンプルの投稿です。',
-    hobby: 'プログラミング',
-    likes: 10,
-    imageUrl: '/images/posts/sample.jpg',
-  },
-  {
-    id: 2,
-    content: 'これは別のサンプルの投稿です。',
-    hobby: '読書',
-    likes: 5,
-  },
-  {
-    id: 3,
-    content: 'これはさらに別のサンプルの投稿です。',
-    hobby: '旅行',
-    likes: 8,
-  },
-];
 
 export default function Home() {
   return (
@@ -46,7 +25,7 @@ export default function Home() {
               新しい「好き」を見つけよう！
             </h1>
 
-            <div className="grid gri-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)]">
 
               {/*中央エリア*/}
               <div className="min-w-0 space-y-6">
@@ -61,7 +40,7 @@ export default function Home() {
                   </h2>
 
                   <div className="space-y-4">
-                   {posts.map((post) => (
+                   {mockPosts.map((post) => (
                      <PostCard key={post.id} post={post} />
                     ))}
                   </div>

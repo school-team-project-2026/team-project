@@ -1,4 +1,4 @@
-import { Post } from '@/components/post/PostCard';
+import  { Post } from '@/features/posts/types';
 
 export type SortOption = 'newest' | 'likes';
 
