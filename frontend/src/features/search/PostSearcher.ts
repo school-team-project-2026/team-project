@@ -1,4 +1,4 @@
-import  { Post } from '@/features/posts/types';
+import type { Post } from '@/features/posts/types';
 
 export type SortOption = 'newest' | 'likes';
 
@@ -6,14 +6,14 @@ export class PostSearcher {
   constructor(private readonly posts: Post[]) {}
 
   search(query: string, hobby: string, sortBy: SortOption): Post[] {
-    const lowerQuery = query.toLowerCase();
+    const trimmedQuery = query.trim().toLowerCase();
 
     return this.posts
       .filter((post) => {
         const matchesQuery =
-          !query ||
-          post.content.toLowerCase().includes(lowerQuery) ||
-          post.hobby.toLowerCase().includes(lowerQuery);
+          !trimmedQuery ||
+          post.content.toLowerCase().includes(trimmedQuery) ||
+          post.hobby.toLowerCase().includes(trimmedQuery);
 
         const matchesHobby = hobby === 'すべて' || post.hobby === hobby;
 
@@ -23,7 +23,8 @@ export class PostSearcher {
         if (sortBy === 'likes') return b.likes - a.likes;
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return timeB - timeA;
+        if (timeB !== timeA) return timeB - timeA;
+        return Number(b.id) - Number(a.id);
       });
   }
 }
