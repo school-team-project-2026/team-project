@@ -7,10 +7,12 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.tokens import generate_token, hash_token
 from app.db.base import Base
 from app.models import (
     ExternalIdentity,
     Invitation,
+    OIDCFlow,
     PasswordCredential,
     User,
     UserSession,
@@ -240,3 +242,112 @@ def test_invitation_used_by_requires_used_at(
         auth_db.flush()
 
     auth_db.rollback()
+
+
+def make_oidc_flow(
+    *,
+    invitation_id: UUID | None = None,
+) -> OIDCFlow:
+    return OIDCFlow(
+        provider="google",
+        state_hash=hash_token(generate_token()),
+        browser_token_hash=hash_token(generate_token()),
+        nonce=generate_token(),
+        code_verifier=generate_token(),
+        invitation_id=invitation_id,
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+    )
+
+
+def test_oidc_flow_can_be_created_without_invitation(
+    auth_db: Session,
+) -> None:
+    flow = make_oidc_flow()
+
+    auth_db.add(flow)
+    auth_db.flush()
+
+    assert isinstance(flow.id, UUID)
+    assert flow.provider == "google"
+    assert flow.invitation_id is None
+    assert flow.created_at is not None
+
+
+def test_oidc_flows_can_share_browser_token(
+    auth_db: Session,
+) -> None:
+    first = make_oidc_flow()
+    second = make_oidc_flow()
+
+    second.browser_token_hash = first.browser_token_hash
+
+    auth_db.add_all([first, second])
+    auth_db.flush()
+
+    assert first.id != second.id
+    assert first.state_hash != second.state_hash
+    assert first.browser_token_hash == second.browser_token_hash
+
+
+def test_duplicate_oidc_state_is_rejected(
+    auth_db: Session,
+) -> None:
+    first = make_oidc_flow()
+    second = make_oidc_flow()
+
+    second.state_hash = first.state_hash
+
+    auth_db.add(first)
+    auth_db.flush()
+
+    auth_db.add(second)
+
+    with pytest.raises(IntegrityError):
+        auth_db.flush()
+
+    auth_db.rollback()
+
+
+def test_oidc_flow_rejects_missing_invitation(
+    auth_db: Session,
+) -> None:
+    flow = make_oidc_flow(
+        invitation_id=uuid4(),
+    )
+
+    auth_db.add(flow)
+
+    with pytest.raises(IntegrityError):
+        auth_db.flush()
+
+    auth_db.rollback()
+
+
+def test_oidc_flow_remains_after_invitation_deletion(
+    auth_db: Session,
+) -> None:
+    invitation = Invitation(
+        token_hash=hash_token(generate_token()),
+        expires_at=datetime.now(UTC) + timedelta(days=7),
+    )
+
+    auth_db.add(invitation)
+    auth_db.flush()
+
+    flow = make_oidc_flow(
+        invitation_id=invitation.id,
+    )
+
+    auth_db.add(flow)
+    auth_db.flush()
+
+    flow_id = flow.id
+
+    auth_db.delete(invitation)
+    auth_db.flush()
+    auth_db.expire_all()
+
+    remaining = auth_db.get(OIDCFlow, flow_id)
+
+    assert remaining is not None
+    assert remaining.invitation_id is None
