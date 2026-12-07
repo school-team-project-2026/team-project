@@ -1,4 +1,4 @@
-import type { Post } from "@/components/post/PostCard";
+import type { Post } from "./types";
 
 export const mockPosts: Post[] = [
     {

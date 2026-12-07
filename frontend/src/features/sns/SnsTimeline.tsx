@@ -1,5 +1,5 @@
 import PostCard from "@/components/post/PostCard";
-import type { Post } from "@/components/post/PostCard";
+import type { Post } from "@/features/posts/types";
 
 type SnsTimelineProps = {
     posts: Post[];
@@ -19,11 +19,7 @@ export default function SnsTimeline({ posts, likedPostIds, onLike, }: SnsTimelin
                 return(
                     <PostCard
                         key={post.id}
-                        post={{
-                            ...post,
-                            likes: post.likes + (isLiked ? 1 : 0),
-                        }}
-
+                        post={post}
                         isLiked={isLiked}
                         onLike={onLike}
                     />

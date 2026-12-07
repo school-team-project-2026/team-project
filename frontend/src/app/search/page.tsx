@@ -4,46 +4,12 @@ import { useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import PostCard, { type Post } from '@/components/post/PostCard';
+import PostCard from '@/components/post/PostCard';
 import { PostSearchBar } from '@/features/search/PostSearchBar';
 import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
-import { mockPosts } from '@/features/sns/mockPosts';
-
-// 既存の仮データ
-const initialPosts: Post[] = [
-  {
-    id: 1,
-    content: 'これはサンプルの投稿です。',
-    hobby: 'プログラミング',
-    likes: 10,
-    createdAt: '2026-11-28T10:00:00Z',
-    imageUrl: '/images/posts/sample.jpg',
-  },
-  {
-    id: 2,
-    content: 'これは別のサンプルの投稿です。',
-    hobby: '読書',
-    likes: 5,
-    createdAt: '2026-11-29T15:30:00Z',
-  },
-  {
-    id: 3,
-    content: 'これはさらに別のサンプルの投稿です。',
-    hobby: '旅行',
-    likes: 8,
-    createdAt: '2026-11-30T09:00:00Z',
-  },
-];
-
-// ID重複を防ぎつつ既存の仮データと mockPosts を結合
-const allPosts: Post[] = [
-  ...initialPosts,
-  ...mockPosts.map((post, index) => ({
-    ...post,
-    id: Number(post.id) + 100 + index,
-  })),
-];
+import { usePosts } from '@/features/posts/PostProvider';
+import { getLikeCount, getHobbies } from "@/features/posts/utils";
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -54,12 +20,18 @@ function SearchContent() {
 
 function SearchScreen({ initialQuery }: { initialQuery: string }) {
   // 投稿データから重複を排除して趣味カテゴリを動的生成
+  const { posts, likedPostIds, toggleLike } = usePosts();
+
   const hobbies = useMemo(() => {
-    const uniqueHobbies = Array.from(
-      new Set(allPosts.map((post) => post.hobby).filter(Boolean))
-    );
-    return ['すべて', ...uniqueHobbies];
-  }, []);
+    return ['すべて', ...getHobbies(posts)];
+  }, [posts]);
+
+  const searchablePosts = useMemo(() => {
+    return posts.map((post) => ({
+      ...post,
+      likes: getLikeCount(post, likedPostIds),
+    }));
+  }, [posts, likedPostIds]);
 
   const {
     query,
@@ -76,7 +48,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
     clearHistory,
     resetFilters,
     hasActiveFilters,
-  } = usePostSearch(allPosts, initialQuery);
+  } = usePostSearch(searchablePosts, initialQuery);
 
   return (
     <div className="flex h-dvh flex-col">
@@ -119,7 +91,12 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
                 <div className="space-y-4">
                   {filteredPosts.length > 0 ? (
                     filteredPosts.map((post) => (
-                      <PostCard key={post.id} post={post} />
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        isLiked={likedPostIds.includes(post.id)}
+                        onLike={toggleLike}
+                      />
                     ))
                   ) : (
                     <div className="space-y-3 py-12 text-center">

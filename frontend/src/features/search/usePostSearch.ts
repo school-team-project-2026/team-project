@@ -1,9 +1,32 @@
-import { useState, useMemo, useEffect } from 'react';
-import type { Post } from '@/components/post/PostCard';
+import { useState, useMemo, useSyncExternalStore} from 'react';
+import type { Post } from '@/features/posts/types';
 import { PostSearcher, type SortOption } from './PostSearcher';
 
 const HISTORY_KEY = 'hobbysns_search_history_v1';
 const MAX_HISTORY = 5;
+const HISTORY_EVENT = 'search-history-change';
+
+function subscribe(callback: () => void) {
+  window.addEventListener('storage', callback);
+  window.addEventListener(HISTORY_EVENT, callback);
+
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(HISTORY_EVENT, callback);
+  };
+}
+
+function getSnapshot(): string {
+  try {
+    return localStorage.getItem(HISTORY_KEY) ?? '[]';
+  }catch {
+    return '[]';
+  }
+}
+
+function getServerSnapshot(): string {
+  return '[]';
+}
 
 export function usePostSearch(initialPosts: Post[], initialQuery = '') {
   const trimmedInitialQuery = initialQuery.trim();
@@ -12,23 +35,37 @@ export function usePostSearch(initialPosts: Post[], initialQuery = '') {
   // 初期状態はタブ未選択（null）
   const [selectedHobby, setSelectedHobby] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('newest');
-  const [history, setHistory] = useState<string[]>([]);
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(HISTORY_KEY);
-      if (saved) {
-        setHistory(JSON.parse(saved));
+  const rawHistory = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot
+  );
+
+  const history = useMemo<string[]>(() => {
+    try { 
+      const parsed = JSON.parse(rawHistory);
+
+      if (
+        Array.isArray(parsed) &&
+        parsed.every((item) => typeof item === 'string')
+      ) {
+        return parsed.slice(0, MAX_HISTORY);
       }
+      return [];
     } catch {
-      // パースエラー時などは何もしない
+      return [];
     }
-  }, []);
+  }, [rawHistory]);
 
   const saveHistory = (next: string[]) => {
-    setHistory(next);
     try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        HISTORY_KEY,
+        JSON.stringify(next.slice(0, MAX_HISTORY))
+      );
+
+      window.dispatchEvent(new Event(HISTORY_EVENT));
     } catch {
       // ストレージ容量制限などのエラー対策
     }
