@@ -99,8 +99,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
               onSelectHobby={setSelectedHobby}
               sortBy={sortBy}
               onSortChange={setSortBy}
-              hasActiveFilters={hasActiveFilters}
-              onReset={resetFilters}
+              
             />
 
             {!hasSearched ? (

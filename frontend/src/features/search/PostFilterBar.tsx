@@ -1,4 +1,4 @@
-import { BiReset } from 'react-icons/bi';
+
 import type { SortOption } from './PostSearcher';
 
 interface PostFilterBarProps {
@@ -7,8 +7,8 @@ interface PostFilterBarProps {
   onSelectHobby: (hobby: string | null) => void;
   sortBy: SortOption;
   onSortChange: (sort: SortOption) => void;
-  hasActiveFilters: boolean;
-  onReset: () => void;
+ 
+ 
 }
 
 export function PostFilterBar({
@@ -17,8 +17,8 @@ export function PostFilterBar({
   onSelectHobby,
   sortBy,
   onSortChange,
-  hasActiveFilters,
-  onReset,
+  
+  
 }: PostFilterBarProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -43,16 +43,7 @@ export function PostFilterBar({
       </div>
 
       <div className="flex items-center gap-2">
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-          >
-            <BiReset size={15} />
-            リセット
-          </button>
-        )}
+        
 
         <select
           aria-label="並び替え"
