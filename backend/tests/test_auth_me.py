@@ -3,8 +3,10 @@ from uuid import UUID
 
 import pytest
 from conftest import TestingSessionLocal
+from fastapi import Request
 from fastapi.testclient import TestClient
 
+from app.auth.dependencies import require_current_user_id
 from app.core.auth_http import SESSION_COOKIE_NAME
 from app.core.tokens import generate_token
 from app.models import User, UserSession
@@ -246,4 +248,63 @@ def test_get_current_user_rejects_unavailable_session(
                 tzinfo=UTC,
             )
             == previous_last_seen
+        )
+
+
+def test_auth_dependency_allows_caller_rollback(
+    client: TestClient,
+    monkeypatch,
+) -> None:
+    user_id, issued = make_session()
+
+    request_time = NOW + timedelta(minutes=10)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: request_time,
+    )
+
+    request = Request(
+        {
+            "type": "http",
+            "headers": [
+                (
+                    b"cookie",
+                    (f"{SESSION_COOKIE_NAME}={issued.token}").encode("ascii"),
+                ),
+            ],
+        }
+    )
+
+    with TestingSessionLocal() as db:
+        authenticated_user_id = require_current_user_id(
+            request,
+            db,
+        )
+
+        assert authenticated_user_id == user_id
+        assert db.in_transaction()
+
+        stored = db.get(UserSession, issued.session_id)
+
+        assert stored is not None
+        assert (
+            stored.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == request_time
+        )
+
+        db.rollback()
+
+    with TestingSessionLocal() as db:
+        stored = db.get(UserSession, issued.session_id)
+
+        assert stored is not None
+        assert (
+            stored.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == NOW
         )

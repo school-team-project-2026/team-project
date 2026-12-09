@@ -400,6 +400,135 @@ EmbeddingにはE5モデルを使用します。
 現在の制約対象の解決は、
 限定的な対応表を使用した開発段階の実装です。
 
+## 趣味管理API（Interest Item API）
+
+### 認証・アクセス制御
+
+趣味管理APIを利用するには、有効なHobbixセッションが必要です。
+
+- HttpOnly Cookieによるセッション認証を使用する。
+- 趣味データの所有者は、認証済みユーザーIDから決定する。
+- クライアントから指定されたユーザーIDは所有者の判定に使用しない。
+- 個人データを扱うレスポンスには `Cache-Control: no-store` を設定する。
+
+### エンドポイント
+
+| Method | Endpoint | 処理内容 |
+|---|---|---|
+| GET | `/interest-items` | ログイン中のユーザーが所有する趣味の一覧取得 |
+| POST | `/interest-items` | ログイン中のユーザーの趣味登録 |
+
+### リクエスト例
+
+```json
+{
+  "name": "ブルーアーカイブ",
+  "category": "game",
+  "comment": "世界観が好き"
+}
+```
+
+所有者のユーザーIDはBackend側で決定するため、
+リクエストに `user_id` を含める必要はありません。
+
+### Frontendとの連携
+
+認証が必要なAPIを呼び出す場合は、
+以下の設定を追加してください。
+
+```typescript
+credentials: "include"
+```
+
+POSTリクエストには、以下のヘッダーも必要です。
+
+```typescript
+headers: {
+  "Content-Type": "application/json",
+  "X-Hobbix-CSRF": "1",
+}
+```
+
+また、ブラウザのOriginはBackend側で設定された
+FrontendのOriginと一致する必要があります。
+
+既存の開発用画面 `/dev/backend-check` についても、
+Cookie認証およびCSRF対策への対応が必要です。
+
+Frontend側の認証連携が完了するまでは、
+趣味管理APIの呼び出し時に401または403が
+返される場合があります。
+
+### HTTPステータスコード
+
+| ステータス | 内容 |
+|---|---|
+| 200 | 趣味一覧取得成功 |
+| 201 | 趣味登録成功 |
+| 401 | 未認証・無効なセッション |
+| 403 | CSRF検証失敗 |
+| 422 | リクエストの入力検証失敗 |
+
+POSTリクエストでは、CSRF検証が認証処理より先に
+失敗した場合、403が返されます。
+
+### データベースの所有者管理
+
+各趣味データは、必ず1人のユーザーに所属します。
+
+- `user_id`：UUID、NOT NULL
+- 外部キー：`users.id`
+- インデックス：`ix_interest_items_user_id`
+- ユーザー物理削除時：CASCADE
+
+ユーザーを無効化した場合、所有する趣味データは保持されます。
+
+### Migration適用時の注意事項
+
+対象Revision：`aa818b1bf5a5`
+
+今回のMigrationでは、既存の趣味テーブルに
+NOT NULLの所有者カラムを追加します。
+
+適用前に以下の手順を実施してください。
+
+1. Backendおよび趣味データへの書き込み処理を停止する。
+2. `interest_items` テーブルの既存データ件数を確認する。
+3. 既存データがある場合は、保存・移行・削除の方針を決定する。
+4. テーブルが空であることを確認し、Migrationを適用する。
+5. `uv run alembic check` でスキーマの整合性を確認する。
+
+Migration自体には、既存データを自動的に削除する処理はありません。
+
+Downgradeを行うと所有者情報が失われます。
+個人データが登録されている環境では、データ保全方針を
+決定せずにDowngradeしないでください。
+
+また、Downgrade後に旧バージョンの未認証APIを
+公開しないよう注意してください。
+
+### PostgreSQL Smoke Test
+
+Backendディレクトリから、以下のコマンドを実行します。
+
+```powershell
+uv run python -m scripts.smoke_interest_item_ownership
+```
+
+検証内容：
+
+- Migrationの適用状態
+- セッション認証
+- 趣味データの登録
+- ユーザー間のデータ分離
+- NOT NULL制約
+- 外部キー制約
+- CASCADE削除
+- テストデータのRollback
+
+開発・テスト専用のPostgreSQL環境で実行してください。
+
+
 ## 自動テスト
 
 backendディレクトリで実行します。

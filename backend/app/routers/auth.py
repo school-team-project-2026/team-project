@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import CurrentUserId
 from app.auth.google_discovery import (
     GoogleDiscoveryError,
     fetch_google_signing_keys,
@@ -60,7 +61,6 @@ from app.services.oidc_flow_service import (
 )
 from app.services.session_service import (
     SessionUnavailableError,
-    authenticate_session,
     revoke_session,
 )
 
@@ -293,52 +293,28 @@ def google_callback(
     },
 )
 def get_current_user(
-    request: Request,
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ) -> CurrentUserResponse:
-    try:
-        token = get_auth_cookie(
-            request,
-            SESSION_COOKIE_NAME,
+    user = db.execute(
+        select(User.id, User.display_name).where(
+            User.id == user_id,
+            User.is_active.is_(True),
         )
-    except AmbiguousAuthCookieError:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required.",
-        ) from None
+    ).one_or_none()
 
-    if token is None:
+    if user is None:
         raise HTTPException(
             status_code=401,
             detail="Authentication required.",
         )
 
-    with db.begin():
-        user_id = authenticate_session(db, token)
+    result = CurrentUserResponse(
+        id=user.id,
+        display_name=user.display_name,
+    )
 
-        if user_id is None:
-            raise HTTPException(
-                status_code=401,
-                detail="Authentication required.",
-            )
-
-        user = db.execute(
-            select(User.id, User.display_name).where(
-                User.id == user_id,
-                User.is_active.is_(True),
-            )
-        ).one_or_none()
-
-        if user is None:
-            raise HTTPException(
-                status_code=401,
-                detail="Authentication required.",
-            )
-
-        result = CurrentUserResponse(
-            id=user.id,
-            display_name=user.display_name,
-        )
+    db.commit()
 
     return result
 
