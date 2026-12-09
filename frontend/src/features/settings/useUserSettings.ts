@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import {
   UserSettings,
   UserSettingsData,
@@ -47,13 +47,26 @@ async function deleteUserAccountFromDatabase(): Promise<void> {
 
 export function useUserSettings() {
   // ★ 指摘④対応：useEffect を使わず useState の初期値関数でローカル表示設定を安全に読み込む
-  const [settings, setSettings] = useState<UserSettings>(() => {
-    if (typeof window === 'undefined') {
-      return new UserSettings(initialDbData);
-    }
+  const [settings, setSettings] = useState<UserSettings>(
+  () => new UserSettings(initialDbData)
+);
+
+useEffect(() => {
+  try {
     const savedDisplay = window.localStorage.getItem(LOCAL_DISPLAY_KEY);
-    return UserSettings.fromLocalStorage(savedDisplay, initialDbData);
-  });
+
+    if (savedDisplay) {
+      setSettings((currentSettings) =>
+        UserSettings.fromLocalStorage(
+          savedDisplay,
+          currentSettings.data
+        )
+      );
+    }
+  } catch {
+    // localStorageを読み込めない場合は初期設定を使用する
+  }
+}, []);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);

@@ -29,12 +29,8 @@ export default function SettingsPage() {
   } = useUserSettings();
 
   const handleSelectMenu = (menuId: string) => {
-    setActiveMenu(menuId);
-    const target = document.getElementById(`section-${menuId}`);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  setActiveMenu(menuId);
+};
 
   return (
     <div className="flex h-dvh flex-col">
@@ -88,39 +84,72 @@ export default function SettingsPage() {
                 onSelectMenu={handleSelectMenu}
               />
 
-              <div className="flex-1 space-y-6">
-                <ProfileSummaryCard
-                  settings={settings}
-                  onEdit={() => openModal('profile')}
-                />
+              <div className="min-w-0 flex-1">
+                {activeMenu === 'account' && (
+                  <div className="space-y-6">
+                    <ProfileSummaryCard
+                      settings={settings}
+                      onEdit={() => openModal('profile')}
+                    />
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <AccountSection
-                    settings={settings}
-                    onOpenModal={openModal}
-                  />
+                     <AccountSection
+                      settings={settings}
+                      onOpenModal={openModal}
+                    />
+
+                     <DangerZoneCard
+                      onConfirmClick={() => openModal('deleteAccount')}
+                    />
+                  </div>
+                )}
+
+                {activeMenu === 'notifications' && (
                   <NotificationSection
                     settings={settings}
                     onToggle={(key) =>
-                      applyChange(settings.toggleNotification(key))
+                    applyChange(settings.toggleNotification(key))
                     }
                   />
-                  <PrivacySection
-                    settings={settings}
-                    onTogglePrivate={() =>
-                      applyChange(settings.togglePrivateAccount())
-                    }
-                    onOpenModal={openModal}
-                  />
-                  <DisplaySection
-                    settings={settings}
-                    onOpenModal={openModal}
-                  />
-                </div>
+                )}
 
-                <DangerZoneCard
-                  onConfirmClick={() => openModal('deleteAccount')}
-                />
+                {activeMenu === 'privacy' && (
+                  <PrivacySection
+                   settings={settings}
+                   onTogglePrivate={() =>
+                   applyChange(settings.togglePrivateAccount())
+                   }
+                   onOpenModal={openModal}
+                  />
+                )}
+
+                {activeMenu === 'display' && (
+                  <DisplaySection
+                   settings={settings}
+                   onOpenModal={openModal}
+                  />
+                )}
+
+                {activeMenu === 'accessibility' && (
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
+                    <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                     アクセシビリティ
+                    </h2>
+                      <p className="mt-2 text-sm text-zinc-500">
+                        アクセシビリティ設定は準備中です。
+                      </p>
+                  </div>
+                )}
+
+                {activeMenu === 'support' && (
+                  <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
+                    <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                      サポート
+                    </h2>
+                      <p className="mt-2 text-sm text-zinc-500">
+                       サポート機能は準備中です。
+                      </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
