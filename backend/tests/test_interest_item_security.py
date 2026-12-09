@@ -5,6 +5,7 @@ import pytest
 from conftest import TestingSessionLocal
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.core.auth_http import (
     CSRF_HEADER_NAME,
@@ -325,6 +326,1061 @@ def test_invalid_interest_item_preserves_transaction(
 
         assert (
             stored.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == NOW
+        )
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["owner", "other", "missing", "anonymous"],
+)
+def test_get_interest_item_detail(
+    client: TestClient,
+    case: str,
+) -> None:
+    _, owner_session = make_session("Owner")
+    _, other_session = make_session("Other User")
+
+    created = client.post(
+        "/interest-items",
+        json=PAYLOAD,
+        headers=make_headers(owner_session.token),
+    )
+
+    assert created.status_code == 201
+
+    item = created.json()
+    item_id = item["id"]
+
+    headers = make_headers(owner_session.token)
+
+    if case == "other":
+        headers = make_headers(other_session.token)
+
+    elif case == "missing":
+        item_id += 1
+
+    elif case == "anonymous":
+        headers = make_headers()
+
+    response = client.get(
+        f"/interest-items/{item_id}",
+        headers=headers,
+    )
+
+    if case == "owner":
+        assert response.status_code == 200
+        assert response.json() == item
+
+    elif case == "anonymous":
+        assert response.status_code == 401
+        assert response.json() == {
+            "detail": "Authentication required.",
+        }
+
+    else:
+        assert response.status_code == 404
+        assert response.json() == {
+            "detail": "Interest item not found.",
+        }
+
+    assert_private_response(response)
+
+
+@pytest.mark.parametrize(
+    "item_id",
+    [
+        "0",
+        "-1",
+        "2147483648",
+        "invalid",
+    ],
+)
+def test_get_interest_item_rejects_invalid_id(
+    client: TestClient,
+    item_id: str,
+) -> None:
+    _, issued = make_session()
+
+    response = client.get(
+        f"/interest-items/{item_id}",
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 422
+
+    assert any(
+        error["loc"] == ["path", "item_id"] for error in response.json()["detail"]
+    )
+
+    assert_private_response(response)
+
+
+def create_test_item(
+    client: TestClient,
+    token: str,
+) -> dict:
+    response = client.post(
+        "/interest-items",
+        json=PAYLOAD,
+        headers=make_headers(token),
+    )
+
+    assert response.status_code == 201
+
+    return response.json()
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        (
+            {"name": "モンスターストライク"},
+            {"name": "モンスターストライク"},
+        ),
+        (
+            {"category": "RPG"},
+            {"category": "RPG"},
+        ),
+        (
+            {"comment": "  ストーリーが好き  "},
+            {"comment": "ストーリーが好き"},
+        ),
+        (
+            {
+                "name": "映画鑑賞",
+                "category": "movie",
+                "comment": "映像表現が好き",
+            },
+            {
+                "name": "映画鑑賞",
+                "category": "movie",
+                "comment": "映像表現が好き",
+            },
+        ),
+    ],
+)
+def test_patch_interest_item(
+    client: TestClient,
+    changes: dict,
+    expected: dict,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    response = client.patch(
+        f"/interest-items/{item['id']}",
+        json=changes,
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        **item,
+        **expected,
+    }
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == response.json()
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["other", "missing", "anonymous"],
+)
+def test_patch_interest_item_rejects_unavailable_item(
+    client: TestClient,
+    case: str,
+) -> None:
+    _, owner = make_session("Owner")
+    _, other = make_session("Other User")
+
+    item = create_test_item(
+        client,
+        owner.token,
+    )
+
+    item_id = item["id"]
+    headers = make_headers(owner.token)
+
+    if case == "other":
+        headers = make_headers(other.token)
+
+    elif case == "missing":
+        item_id += 1
+
+    elif case == "anonymous":
+        headers = make_headers()
+
+    response = client.patch(
+        f"/interest-items/{item_id}",
+        json={"name": "変更後"},
+        headers=headers,
+    )
+
+    if case == "anonymous":
+        assert response.status_code == 401
+
+    else:
+        assert response.status_code == 404
+
+        assert response.json() == {
+            "detail": "Interest item not found.",
+        }
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(owner.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"name": None},
+        {"category": None},
+        {"comment": None},
+        {"name": " "},
+        {"category": " "},
+        {"comment": " "},
+        {"name": "a" * 201},
+        {"category": "a" * 51},
+        {"id": 999},
+        {
+            "user_id": "00000000-0000-0000-0000-000000000001",
+        },
+        {"created_at": "2026-12-09T00:00:00Z"},
+    ],
+)
+def test_patch_interest_item_rejects_invalid_payload(
+    client: TestClient,
+    payload: dict,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    response = client.patch(
+        f"/interest-items/{item['id']}",
+        json=payload,
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 422
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["missing_header", "invalid_origin"],
+)
+def test_patch_interest_item_rejects_invalid_csrf(
+    client: TestClient,
+    case: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    headers = make_headers(issued.token)
+
+    if case == "missing_header":
+        headers.pop(CSRF_HEADER_NAME)
+
+    else:
+        headers["Origin"] = "https://invalid.example"
+
+    response = client.patch(
+        f"/interest-items/{item['id']}",
+        json={"name": "変更後"},
+        headers=headers,
+    )
+
+    assert response.status_code == 403
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+def test_delete_interest_item(
+    client: TestClient,
+) -> None:
+    _, owner = make_session("Owner")
+    _, other = make_session("Other User")
+
+    target = create_test_item(
+        client,
+        owner.token,
+    )
+
+    remaining = create_test_item(
+        client,
+        owner.token,
+    )
+
+    other_item = create_test_item(
+        client,
+        other.token,
+    )
+
+    owner_headers = make_headers(owner.token)
+
+    response = client.delete(
+        f"/interest-items/{target['id']}",
+        headers=owner_headers,
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    assert_private_response(response)
+
+    # 削除済みデータは取得できない
+    detail = client.get(
+        f"/interest-items/{target['id']}",
+        headers=owner_headers,
+    )
+
+    assert detail.status_code == 404
+
+    # 本人の別の趣味は維持される
+    owner_list = client.get(
+        "/interest-items",
+        headers=owner_headers,
+    )
+
+    assert owner_list.status_code == 200
+    assert owner_list.json() == [remaining]
+
+    # 他ユーザーの趣味も維持される
+    other_list = client.get(
+        "/interest-items",
+        headers=make_headers(other.token),
+    )
+
+    assert other_list.status_code == 200
+    assert other_list.json() == [other_item]
+
+    # 削除済みIDへの再操作
+    repeated = client.delete(
+        f"/interest-items/{target['id']}",
+        headers=owner_headers,
+    )
+
+    assert repeated.status_code == 404
+    assert_private_response(repeated)
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["other", "missing", "anonymous"],
+)
+def test_delete_interest_item_rejects_unavailable_item(
+    client: TestClient,
+    case: str,
+) -> None:
+    _, owner = make_session("Owner")
+    _, other = make_session("Other User")
+
+    item = create_test_item(
+        client,
+        owner.token,
+    )
+
+    item_id = item["id"]
+    headers = make_headers(owner.token)
+
+    if case == "other":
+        headers = make_headers(other.token)
+
+    elif case == "missing":
+        item_id += 1
+
+    elif case == "anonymous":
+        headers = make_headers()
+
+    response = client.delete(
+        f"/interest-items/{item_id}",
+        headers=headers,
+    )
+
+    if case == "anonymous":
+        assert response.status_code == 401
+
+    else:
+        assert response.status_code == 404
+
+        assert response.json() == {
+            "detail": "Interest item not found.",
+        }
+
+    assert_private_response(response)
+
+    # 不正な削除操作によってデータが消えていないこと
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(owner.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["missing_header", "invalid_origin"],
+)
+def test_delete_interest_item_rejects_invalid_csrf(
+    client: TestClient,
+    case: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    headers = make_headers(issued.token)
+
+    if case == "missing_header":
+        headers.pop(CSRF_HEADER_NAME)
+
+    else:
+        headers["Origin"] = "https://invalid.example"
+
+    response = client.delete(
+        f"/interest-items/{item['id']}",
+        headers=headers,
+    )
+
+    assert response.status_code == 403
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+@pytest.mark.parametrize(
+    "item_id",
+    [
+        "0",
+        "-1",
+        "2147483648",
+        "invalid",
+    ],
+)
+def test_delete_interest_item_rejects_invalid_id(
+    client: TestClient,
+    item_id: str,
+) -> None:
+    _, issued = make_session()
+
+    response = client.delete(
+        f"/interest-items/{item_id}",
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 422
+
+    assert any(
+        error["loc"] == ["path", "item_id"] for error in response.json()["detail"]
+    )
+
+    assert_private_response(response)
+
+
+@pytest.mark.parametrize(
+    "item_id",
+    [
+        "0",
+        "-1",
+        "2147483648",
+        "invalid",
+    ],
+)
+def test_patch_interest_item_rejects_invalid_id(
+    client: TestClient,
+    item_id: str,
+) -> None:
+    _, issued = make_session()
+
+    response = client.patch(
+        f"/interest-items/{item_id}",
+        json={"name": "変更後"},
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 422
+
+    assert any(
+        error["loc"] == ["path", "item_id"] for error in response.json()["detail"]
+    )
+
+    assert_private_response(response)
+
+
+def test_patch_interest_item_accepts_maximum_lengths(
+    client: TestClient,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    changes = {
+        "name": "あ" * 200,
+        "category": "a" * 50,
+    }
+
+    response = client.patch(
+        f"/interest-items/{item['id']}",
+        json=changes,
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        **item,
+        **changes,
+    }
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == response.json()
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["GET", "PATCH", "DELETE"],
+)
+@pytest.mark.parametrize(
+    "state",
+    [
+        "expired",
+        "idle",
+        "revoked",
+        "inactive",
+        "duplicate",
+    ],
+)
+def test_item_operations_reject_unavailable_session(
+    client: TestClient,
+    monkeypatch,
+    method: str,
+    state: str,
+) -> None:
+    user_id, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    with TestingSessionLocal.begin() as db:
+        stored = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        user = db.get(User, user_id)
+
+        assert stored is not None
+        assert user is not None
+
+        if state == "expired":
+            stored.expires_at = NOW
+
+        elif state == "idle":
+            stored.last_seen_at = NOW - SESSION_IDLE_TIMEOUT
+
+        elif state == "revoked":
+            stored.revoked_at = NOW
+
+        elif state == "inactive":
+            user.is_active = False
+
+        previous_last_seen = stored.last_seen_at.replace(tzinfo=UTC)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: NOW + timedelta(minutes=10),
+    )
+
+    headers = make_headers(issued.token)
+
+    if state == "duplicate":
+        headers["Cookie"] += f"; {SESSION_COOKIE_NAME}={issued.token}"
+
+    response = client.request(
+        method,
+        f"/interest-items/{item['id']}",
+        headers=headers,
+        json=({"name": "不正な変更"} if method == "PATCH" else None),
+    )
+
+    assert response.status_code == 401
+
+    assert response.json() == {
+        "detail": "Authentication required.",
+    }
+
+    assert_private_response(response)
+
+    with TestingSessionLocal() as db:
+        stored_item = db.get(
+            InterestItem,
+            item["id"],
+        )
+
+        stored_session = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        assert stored_item is not None
+        assert stored_session is not None
+
+        assert stored_item.name == item["name"]
+        assert stored_item.category == item["category"]
+        assert stored_item.comment == item["comment"]
+
+        assert (
+            stored_session.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == previous_last_seen
+        )
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["PATCH", "DELETE"],
+)
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing_origin",
+        "invalid_header",
+        "duplicate_origin",
+        "duplicate_header",
+    ],
+)
+def test_item_operations_reject_invalid_csrf(
+    client: TestClient,
+    method: str,
+    case: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    headers = make_headers(issued.token)
+
+    if case == "missing_origin":
+        headers.pop("Origin")
+
+    elif case == "invalid_header":
+        headers[CSRF_HEADER_NAME] = "invalid"
+
+    request_headers = list(headers.items())
+
+    if case == "duplicate_origin":
+        request_headers.append(("Origin", settings.frontend_origin))
+
+    elif case == "duplicate_header":
+        request_headers.append((CSRF_HEADER_NAME, CSRF_HEADER_VALUE))
+
+    response = client.request(
+        method,
+        f"/interest-items/{item['id']}",
+        headers=request_headers,
+        json=({"name": "不正な変更"} if method == "PATCH" else None),
+    )
+
+    assert response.status_code == 403
+
+    assert_private_response(response)
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+    )
+
+    assert detail.status_code == 200
+    assert detail.json() == item
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["GET", "PATCH", "DELETE"],
+)
+def test_item_operations_commit_session_activity(
+    client: TestClient,
+    monkeypatch,
+    method: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    request_time = NOW + timedelta(minutes=10)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: request_time,
+    )
+
+    response = client.request(
+        method,
+        f"/interest-items/{item['id']}",
+        headers=make_headers(issued.token),
+        json=({"name": "変更後"} if method == "PATCH" else None),
+    )
+
+    expected_status = 204 if method == "DELETE" else 200
+
+    assert response.status_code == expected_status
+
+    with TestingSessionLocal() as db:
+        stored = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        assert stored is not None
+
+        assert (
+            stored.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == request_time
+        )
+
+        assert (
+            stored.expires_at.replace(
+                tzinfo=UTC,
+            )
+            == issued.expires_at
+        )
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["GET", "PATCH", "DELETE"],
+)
+def test_item_not_found_rolls_back_session_activity(
+    client: TestClient,
+    monkeypatch,
+    method: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    request_time = NOW + timedelta(minutes=10)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: request_time,
+    )
+
+    missing_id = item["id"] + 1
+
+    response = client.request(
+        method,
+        f"/interest-items/{missing_id}",
+        headers=make_headers(issued.token),
+        json=({"name": "変更後"} if method == "PATCH" else None),
+    )
+
+    assert response.status_code == 404
+
+    assert response.json() == {
+        "detail": "Interest item not found.",
+    }
+
+    assert_private_response(response)
+
+    with TestingSessionLocal() as db:
+        stored_session = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        stored_item = db.get(
+            InterestItem,
+            item["id"],
+        )
+
+        assert stored_session is not None
+        assert stored_item is not None
+
+        assert (
+            stored_session.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == NOW
+        )
+
+        assert stored_item.name == item["name"]
+        assert stored_item.category == item["category"]
+        assert stored_item.comment == item["comment"]
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["GET", "PATCH", "DELETE"],
+)
+def test_item_commit_failure_rolls_back_changes(
+    client: TestClient,
+    monkeypatch,
+    method: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    request_time = NOW + timedelta(minutes=10)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: request_time,
+    )
+
+    def fail_commit(db: Session) -> None:
+        # コミット直前の状態を確認する
+        stored_session = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        assert stored_session is not None
+
+        assert (
+            stored_session.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == request_time
+        )
+
+        stored_item = db.get(
+            InterestItem,
+            item["id"],
+        )
+
+        if method == "DELETE":
+            assert stored_item is None
+
+        elif method == "PATCH":
+            assert stored_item is not None
+            assert stored_item.name == "変更後"
+
+        else:
+            assert stored_item is not None
+            assert stored_item.name == item["name"]
+
+        raise RuntimeError("Forced commit failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            Session,
+            "commit",
+            fail_commit,
+        )
+
+        with pytest.raises(
+            RuntimeError,
+            match="Forced commit failure",
+        ):
+            client.request(
+                method,
+                f"/interest-items/{item['id']}",
+                headers=make_headers(issued.token),
+                json=({"name": "変更後"} if method == "PATCH" else None),
+            )
+
+    # 別SessionからRollback後の状態を確認
+    with TestingSessionLocal() as db:
+        stored_session = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        stored_item = db.get(
+            InterestItem,
+            item["id"],
+        )
+
+        assert stored_session is not None
+        assert stored_item is not None
+
+        assert (
+            stored_session.last_seen_at.replace(
+                tzinfo=UTC,
+            )
+            == NOW
+        )
+
+        assert stored_item.name == item["name"]
+        assert stored_item.category == item["category"]
+        assert stored_item.comment == item["comment"]
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["POST", "PATCH"],
+)
+@pytest.mark.parametrize(
+    "field",
+    ["name", "category", "comment"],
+)
+def test_interest_item_rejects_nul_character(
+    client: TestClient,
+    monkeypatch,
+    method: str,
+    field: str,
+) -> None:
+    _, issued = make_session()
+
+    item = create_test_item(
+        client,
+        issued.token,
+    )
+
+    request_time = NOW + timedelta(minutes=10)
+
+    monkeypatch.setattr(
+        session_service,
+        "_utc_now",
+        lambda: request_time,
+    )
+
+    invalid_value = "before\x00after"
+
+    payload = {
+        **PAYLOAD,
+        field: invalid_value,
+    }
+
+    if method == "POST":
+        endpoint = "/interest-items"
+
+    else:
+        endpoint = f"/interest-items/{item['id']}"
+
+        payload = {
+            field: invalid_value,
+        }
+
+    response = client.request(
+        method,
+        endpoint,
+        json=payload,
+        headers=make_headers(issued.token),
+    )
+
+    assert response.status_code == 422
+
+    assert any(error["loc"] == ["body", field] for error in response.json()["detail"])
+
+    assert_private_response(response)
+
+    assert count_interest_items() == 1
+
+    with TestingSessionLocal() as db:
+        stored_item = db.get(
+            InterestItem,
+            item["id"],
+        )
+
+        stored_session = db.get(
+            UserSession,
+            issued.session_id,
+        )
+
+        assert stored_item is not None
+        assert stored_session is not None
+
+        assert stored_item.name == item["name"]
+        assert stored_item.category == item["category"]
+        assert stored_item.comment == item["comment"]
+
+        assert (
+            stored_session.last_seen_at.replace(
                 tzinfo=UTC,
             )
             == NOW
