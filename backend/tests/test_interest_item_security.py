@@ -559,7 +559,6 @@ def test_patch_interest_item_rejects_unavailable_item(
         {},
         {"name": None},
         {"category": None},
-        {"comment": None},
         {"name": " "},
         {"category": " "},
         {"comment": " "},
@@ -1385,3 +1384,142 @@ def test_interest_item_rejects_nul_character(
             )
             == NOW
         )
+
+
+@pytest.mark.parametrize(
+    "extra_fields",
+    [
+        {},
+        {"comment": None},
+    ],
+)
+def test_create_interest_item_without_reason(
+    client,
+    extra_fields,
+) -> None:
+    _, issued = make_session()
+    headers = make_headers(issued.token)
+
+    response = client.post(
+        "/interest-items",
+        headers=headers,
+        json={
+            "name": "ターン制RPG",
+            "category": "game",
+            **extra_fields,
+        },
+    )
+
+    assert response.status_code == 201
+
+    item = response.json()
+
+    assert item["comment"] is None
+
+    detail = client.get(
+        f"/interest-items/{item['id']}",
+        headers=headers,
+    )
+
+    assert detail.status_code == 200
+    assert detail.json()["comment"] is None
+
+
+def test_clear_and_restore_interest_item_reason(client) -> None:
+    _, issued = make_session()
+    headers = make_headers(issued.token)
+
+    item = create_test_item(client, issued.token)
+    url = f"/interest-items/{item['id']}"
+
+    response = client.patch(
+        url,
+        headers=headers,
+        json={"comment": None},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["comment"] is None
+
+    detail = client.get(url, headers=headers)
+
+    assert detail.status_code == 200
+    assert detail.json()["comment"] is None
+
+    response = client.patch(
+        url,
+        headers=headers,
+        json={"comment": "戦略を考えることが好き"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["comment"] == "戦略を考えることが好き"
+
+    detail = client.get(url, headers=headers)
+
+    assert detail.status_code == 200
+    assert detail.json()["comment"] == "戦略を考えることが好き"
+
+
+def test_patch_preserves_omitted_reason(client) -> None:
+    _, issued = make_session()
+    headers = make_headers(issued.token)
+
+    item = create_test_item(client, issued.token)
+
+    response = client.patch(
+        f"/interest-items/{item['id']}",
+        headers=headers,
+        json={"name": "新しい趣味名"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "新しい趣味名"
+    assert response.json()["comment"] == item["comment"]
+
+
+@pytest.mark.parametrize(
+    ("length", "expected_status"),
+    [
+        (999, 201),
+        (1000, 201),
+        (1001, 422),
+    ],
+)
+def test_create_interest_item_reason_length(
+    client,
+    length: int,
+    expected_status: int,
+) -> None:
+    _, issued = make_session()
+
+    response = client.post(
+        "/interest-items",
+        headers=make_headers(issued.token),
+        json={
+            "name": "音楽鑑賞",
+            "category": "music",
+            "comment": "あ" * length,
+        },
+    )
+
+    assert response.status_code == expected_status
+
+    if expected_status == 201:
+        assert response.json()["comment"] == "あ" * length
+
+
+def test_read_legacy_long_comment() -> None:
+    from datetime import UTC, datetime
+
+    from app.schemas.interest_item import InterestItemRead
+
+    item = InterestItemRead(
+        id=1,
+        name="ターン制RPG",
+        category="game",
+        comment="あ" * 1500,
+        created_at=datetime(2026, 12, 9, tzinfo=UTC),
+    )
+
+    assert item.comment == "あ" * 1500

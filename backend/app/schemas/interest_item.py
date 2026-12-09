@@ -15,6 +15,18 @@ NonNulString = Annotated[
     Field(pattern=r"^[^\x00]*$"),
 ]
 
+# 既存データの読み取り用。
+InterestReason = Annotated[
+    NonNulString,
+    Field(min_length=1),
+]
+
+# 推薦APIと最大文字数を統一した入力用。
+InterestReasonInput = Annotated[
+    NonNulString,
+    Field(min_length=1, max_length=1000),
+]
+
 
 class InterestItemBase(BaseModel):
     model_config = ConfigDict(
@@ -31,13 +43,9 @@ class InterestItemBase(BaseModel):
         max_length=50,
     )
 
-    comment: NonNulString = Field(
-        min_length=1,
-    )
-
 
 class InterestItemCreate(InterestItemBase):
-    pass
+    comment: InterestReasonInput | None = None
 
 
 class InterestItemRead(InterestItemBase):
@@ -47,6 +55,7 @@ class InterestItemRead(InterestItemBase):
     )
 
     id: int
+    comment: InterestReason | None
     created_at: datetime
 
 
@@ -71,10 +80,7 @@ class InterestItemUpdateFields(
         Field(min_length=1, max_length=50),
     ]
 
-    comment: Annotated[
-        NonNulString,
-        Field(min_length=1),
-    ]
+    comment: InterestReasonInput | None
 
 
 def require_update_fields(
