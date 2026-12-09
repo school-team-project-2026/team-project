@@ -13,6 +13,7 @@ import { DisplaySection } from '@/features/settings/DisplaySection';
 import { DangerZoneCard } from '@/features/settings/DangerZoneCard';
 import { SettingsModal } from '@/features/settings/SettingsModal';
 import { useUserSettings } from '@/features/settings/useUserSettings';
+import AuthGuard from '@/features/auth/AuthGuard';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   };
 
   return (
+    <AuthGuard>
     <div className="flex h-dvh flex-col">
       <Header />
 
@@ -142,5 +144,6 @@ export default function SettingsPage() {
         onClose={closeModal}
       />
     </div>
+    </AuthGuard>
   );
 }
