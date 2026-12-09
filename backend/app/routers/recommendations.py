@@ -129,14 +129,29 @@ def build_reason(candidate: Candidate) -> str:
 def create_recommendations(
     request: RecommendationRequest,
     session: Annotated[Session, Depends(get_session)],
-    extractor: Annotated[PreferenceExtractor | None, Depends(get_extractor)],
+    extractor: Annotated[
+        PreferenceExtractor | None,
+        Depends(get_extractor),
+    ],
     embedding_provider_factory: Annotated[
         Callable[[], EmbeddingProvider],
         Depends(get_embedding_provider_factory),
     ],
 ) -> RecommendationResponse:
-    # 好きな理由の解析に失敗した場合は、
-    # 候補検索を続行せず503を返す。
+    return generate_recommendations(
+        request=request,
+        session=session,
+        extractor=extractor,
+        embedding_provider_factory=embedding_provider_factory,
+    )
+
+
+def generate_recommendations(
+    request: RecommendationRequest,
+    session: Session,
+    extractor: PreferenceExtractor | None,
+    embedding_provider_factory: Callable[[], EmbeddingProvider],
+) -> RecommendationResponse:
 
     try:
         result = retrieve_ranked_preference_aware_candidates(
