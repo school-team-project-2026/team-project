@@ -22,7 +22,7 @@ from app.schemas.interest_item import (
 )
 from app.services.session_service import create_session
 
-EXPECTED_REVISION = "aa818b1bf5a5"
+EXPECTED_REVISION = "f440e92146fb"
 
 
 def make_request(token: str) -> Request:
