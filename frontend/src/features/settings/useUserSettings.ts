@@ -1,9 +1,6 @@
 import { useEffect,useState } from 'react';
-import {
-  UserSettings,
-  UserSettingsData,
-  EditModalType,
-} from './UserSettings';
+import { UserSettings } from './UserSettings';
+import type {UserSettingsData, EditModalType } from './UserSettings';
 
 // ローカル保存は端末固有の「表示設定（display）」のみに限定する
 const LOCAL_DISPLAY_KEY = 'hobbysns_display_settings_v1';
@@ -33,9 +30,11 @@ const initialDbData: UserSettingsData = {
   },
 };
 
-// TODO: 将来的にバックエンドAPI（PUT /api/users/me/settings 等）へ置き換える
-async function saveSettingsToDatabase(_data: UserSettingsData): Promise<void> {
+  // TODO: 将来的にバックエンドAPI（PUT /api/users/me/settings 等）へ置き換える
+// 【変更】仮実装では引数を使用しないため、引数を削除
+async function saveSettingsToDatabase(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 400));
+
   // 失敗テストをする場合は下のコメントを外す
   // throw new Error('データベースへの保存に失敗しました');
 }
@@ -46,27 +45,36 @@ async function deleteUserAccountFromDatabase(): Promise<void> {
 }
 
 export function useUserSettings() {
-  // ★ 指摘④対応：useEffect を使わず useState の初期値関数でローカル表示設定を安全に読み込む
+  // サーバーとブラウザーの初期値を統一し、Hydrationエラーを防ぐ
   const [settings, setSettings] = useState<UserSettings>(
-  () => new UserSettings(initialDbData)
-);
+    () => new UserSettings(initialDbData),
+  );
 
-useEffect(() => {
-  try {
-    const savedDisplay = window.localStorage.getItem(LOCAL_DISPLAY_KEY);
-
-    if (savedDisplay) {
-      setSettings((currentSettings) =>
-        UserSettings.fromLocalStorage(
-          savedDisplay,
-          currentSettings.data
-        )
+  // 【変更】初回表示後にlocalStorageから表示設定を読み込む
+  // 初期値をサーバーと統一するため、読み込みはuseEffect内で行う
+  useEffect(() => {
+    try {
+      const savedDisplay = window.localStorage.getItem(
+        LOCAL_DISPLAY_KEY,
       );
+
+      if (savedDisplay) {
+        // 【変更】localStorageの読み込み後に状態を更新するため、
+        // この行に限りreact-hooks/set-state-in-effectを抑制する
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSettings((currentSettings) =>
+          UserSettings.fromLocalStorage(
+            savedDisplay,
+            currentSettings.data,
+          ),
+        );
+      }
+    } catch {
+      // localStorageを読み込めない場合は初期設定を使用する
     }
-  } catch {
-    // localStorageを読み込めない場合は初期設定を使用する
-  }
-}, []);
+  }, []);
+
+
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -107,7 +115,7 @@ useEffect(() => {
           JSON.stringify(nextSettings.data.privacy);
 
       if (isDbDataChanged) {
-        await saveSettingsToDatabase(nextSettings.data);
+        await saveSettingsToDatabase();
       }
     } catch (err) {
       // 保存失敗時は直前の状態にロールバックし、エラーメッセージをセット

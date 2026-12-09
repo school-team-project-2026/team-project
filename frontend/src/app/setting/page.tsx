@@ -4,19 +4,29 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import { SettingsSubNav } from '@/features/settings/SettingsSubNav';
-import { ProfileSummaryCard } from '@/features/settings/ProfileSummaryCard';
-import { AccountSection } from '@/features/settings/AccountSection';
-import { NotificationSection } from '@/features/settings/NotificationSection';
-import { PrivacySection } from '@/features/settings/PrivacySection';
-import { DisplaySection } from '@/features/settings/DisplaySection';
-import { DangerZoneCard } from '@/features/settings/DangerZoneCard';
+import {SettingsSubNav, 
+  isSettingsMenuId, 
+  type SettingsMenuId, 
+} from '@/features/settings/SettingsSubNav';
 import { SettingsModal } from '@/features/settings/SettingsModal';
+import { SettingsContent } from '@/features/settings/SettingsContent';
 import { useUserSettings } from '@/features/settings/useUserSettings';
+
+
 
 export default function SettingsPage() {
   const router = useRouter();
-  const [activeMenu, setActiveMenu] = useState('account');
+
+  // 【追加】ログアウト処理
+  // 注意：現時点では画面遷移のみ。認証状態の解除処理は別途必要。
+  const handleLogout = () => {
+    router.push('/login');
+  };
+
+  // 【変更】activeMenu に Union 型を指定
+  const [activeMenu, setActiveMenu] =
+    useState<SettingsMenuId>('account');
+
   const {
     settings,
     isSaving,
@@ -28,9 +38,13 @@ export default function SettingsPage() {
     deleteAccount,
   } = useUserSettings();
 
+  // 【変更】不正なメニューIDを状態に設定しない
   const handleSelectMenu = (menuId: string) => {
-  setActiveMenu(menuId);
-};
+    if (isSettingsMenuId(menuId)) {
+      setActiveMenu(menuId);
+    }
+  };
+
 
   return (
     <div className="flex h-dvh flex-col">
@@ -83,74 +97,17 @@ export default function SettingsPage() {
                 activeMenu={activeMenu}
                 onSelectMenu={handleSelectMenu}
               />
+              <SettingsContent
+                activeMenu={activeMenu}
+                settings={settings}
+                onOpenModal={openModal}
+                onToggleNotification={(key) =>
+                 applyChange(settings.toggleNotification(key))
+                }
+                onLogout={handleLogout}
+              />
 
-              <div className="min-w-0 flex-1">
-                {activeMenu === 'account' && (
-                  <div className="space-y-6">
-                    <ProfileSummaryCard
-                      settings={settings}
-                      onEdit={() => openModal('profile')}
-                    />
-
-                     <AccountSection
-                      settings={settings}
-                      onOpenModal={openModal}
-                    />
-
-                     <DangerZoneCard
-                      onConfirmClick={() => openModal('deleteAccount')}
-                    />
-                  </div>
-                )}
-
-                {activeMenu === 'notifications' && (
-                  <NotificationSection
-                    settings={settings}
-                    onToggle={(key) =>
-                    applyChange(settings.toggleNotification(key))
-                    }
-                  />
-                )}
-
-                {activeMenu === 'privacy' && (
-                  <PrivacySection
-                   settings={settings}
-                   onTogglePrivate={() =>
-                   applyChange(settings.togglePrivateAccount())
-                   }
-                   onOpenModal={openModal}
-                  />
-                )}
-
-                {activeMenu === 'display' && (
-                  <DisplaySection
-                   settings={settings}
-                   onOpenModal={openModal}
-                  />
-                )}
-
-                {activeMenu === 'accessibility' && (
-                  <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
-                    <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                     アクセシビリティ
-                    </h2>
-                      <p className="mt-2 text-sm text-zinc-500">
-                        アクセシビリティ設定は準備中です。
-                      </p>
-                  </div>
-                )}
-
-                {activeMenu === 'support' && (
-                  <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
-                    <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                      サポート
-                    </h2>
-                      <p className="mt-2 text-sm text-zinc-500">
-                       サポート機能は準備中です。
-                      </p>
-                  </div>
-                )}
-              </div>
+              
             </div>
           </div>
         </main>
