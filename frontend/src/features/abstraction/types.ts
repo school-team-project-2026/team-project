@@ -20,3 +20,12 @@ export type RecommendationResponse = {
     analysis: Analysis;
     recommendations: Recommendation[];
 };
+
+export type RecommendationHistory = 
+    RecommendationResponse & {
+        id: string;
+        interest_text: string;
+        liked_aspects: string | null;
+        schema_version: 1;
+        created_at: string;
+    };

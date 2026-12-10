@@ -6,6 +6,7 @@ import type { RecommendationResponse } from "@/features/abstraction/types";
 import AnalysisResult from "@/features/abstraction/AnalysisResult";
 
 type StoredResult = {
+    historyId?: string;
     hobby: string;
     reason: string;
     result: RecommendationResponse;
