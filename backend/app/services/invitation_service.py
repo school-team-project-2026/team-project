@@ -74,34 +74,46 @@ def create_invitation(
     )
 
 
-def validate_invitation(
+def find_active_invitation_id(
     db: Session,
     token: str,
-) -> bool:
-    if not is_valid_token(token):
-        return False
+) -> UUID | None:
+    """有効な招待トークンに対応する招待IDを取得する。"""
 
-    invitation_id = db.scalar(
+    if not is_valid_token(token):
+        return None
+
+    return db.scalar(
         select(Invitation.id).where(
             Invitation.token_hash == hash_token(token),
             *_active_conditions(_utc_now()),
         )
     )
 
-    return invitation_id is not None
 
-
-def consume_invitation(
+def validate_invitation(
     db: Session,
     token: str,
+) -> bool:
+    return (
+        find_active_invitation_id(
+            db,
+            token,
+        )
+        is not None
+    )
+
+
+def _consume_invitation(
+    db: Session,
+    condition: ColumnElement[bool],
     user_id: UUID,
 ) -> UUID:
-    if not is_valid_token(token):
-        raise InvitationUnavailableError("Invitation is unavailable.")
+    """招待のロックと消費を共通化する。"""
 
     invitation_id = _lock_invitation(
         db,
-        Invitation.token_hash == hash_token(token),
+        condition,
     )
 
     now = _utc_now()
@@ -117,13 +129,49 @@ def consume_invitation(
             used_by=user_id,
         )
         .returning(Invitation.id)
-        .execution_options(synchronize_session="fetch")
+        .execution_options(
+            synchronize_session="fetch",
+        )
     )
 
     if consumed_id is None:
         raise InvitationUnavailableError("Invitation is unavailable.")
 
     return consumed_id
+
+
+def consume_invitation(
+    db: Session,
+    token: str,
+    user_id: UUID,
+) -> UUID:
+    """招待トークンを使用して招待を消費する。"""
+
+    if not is_valid_token(token):
+        raise InvitationUnavailableError("Invitation is unavailable.")
+
+    return _consume_invitation(
+        db,
+        Invitation.token_hash == hash_token(token),
+        user_id,
+    )
+
+
+def consume_invitation_by_id(
+    db: Session,
+    invitation_id: UUID,
+    user_id: UUID,
+) -> UUID:
+    """サーバー側で検証済みの招待IDを使用して招待を消費する。
+
+    外部から直接受け取った招待IDには使用しない。
+    """
+
+    return _consume_invitation(
+        db,
+        Invitation.id == invitation_id,
+        user_id,
+    )
 
 
 def revoke_invitation(

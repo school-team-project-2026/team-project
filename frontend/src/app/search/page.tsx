@@ -10,6 +10,7 @@ import { PostFilterBar } from '@/features/search/PostFilterBar';
 import { usePostSearch } from '@/features/search/usePostSearch';
 import { usePosts } from '@/features/posts/PostProvider';
 import { getLikeCount, getHobbies } from "@/features/posts/utils";
+import AuthGuard from '@/features/auth/AuthGuard';
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -51,6 +52,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
   } = usePostSearch(searchablePosts, initialQuery);
 
   return (
+    <AuthGuard>
     <div className="flex h-dvh flex-col">
       <Header />
       <div className="flex min-h-0 flex-1">
@@ -121,6 +123,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
         </main>
       </div>
     </div>
+    </AuthGuard>
   );
 }
 

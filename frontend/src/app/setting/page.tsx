@@ -11,6 +11,7 @@ import {SettingsSubNav,
 import { SettingsModal } from '@/features/settings/SettingsModal';
 import { SettingsContent } from '@/features/settings/SettingsContent';
 import { useUserSettings } from '@/features/settings/useUserSettings';
+import AuthGuard from '@/features/auth/AuthGuard';
 
 
 
@@ -47,6 +48,7 @@ export default function SettingsPage() {
 
 
   return (
+    <AuthGuard>
     <div className="flex h-dvh flex-col">
       <Header />
 
@@ -128,5 +130,6 @@ export default function SettingsPage() {
         onClose={closeModal}
       />
     </div>
+    </AuthGuard>
   );
 }

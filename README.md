@@ -222,6 +222,126 @@ Swagger UI：
 OpenAPI：
 `http://localhost:8000/openapi.json`
 
+## Google OIDC認証
+
+### 開発環境
+
+Google認証を利用する場合は、プロジェクトルートの
+`.env` に以下の環境変数を設定する。
+
+```dotenv
+GOOGLE_CLIENT_ID=<development-client-id>
+GOOGLE_CLIENT_SECRET=<development-client-secret>
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
+FRONTEND_ORIGIN=http://localhost:3000
+AUTH_COOKIE_SECURE=false
+```
+
+実際のClient Secretやその他の秘密情報はGitにコミットしない。
+
+Google Cloud Consoleでは、ウェブアプリケーション用の
+OAuthクライアントを設定し、承認済みリダイレクトURIを
+GOOGLE_REDIRECT_URIと完全に一致させる。
+
+localhostでの開発時は、127.0.0.1とlocalhostを混在させない。
+
+AUTH_COOKIE_SECURE=falseは、ローカルHTTP開発環境専用とする。
+
+### 認証API
+
+| Method | Path | 用途 |
+|---|---|---|
+| POST | /auth/google/start | Google認証開始 |
+| GET | /auth/google/callback | Google認証結果の処理 |
+| GET | /auth/me | ログイン中のユーザー情報取得 |
+| POST | /auth/logout | ログアウト |
+
+Frontendから認証APIを呼び出す場合、
+Cookieの送受信を可能にするため、Fetchでは
+credentials: "include" を指定する。
+
+Google認証開始およびログアウト時には、
+X-Hobbix-CSRF: 1 ヘッダーを付与する。
+
+開発・Beta期間は新規登録に有効な招待トークンを必要とする。
+登録済みユーザーの再ログインには招待トークンは不要。
+
+### Cookieと配備構成
+
+セッションCookieは以下の方針で管理する。
+
+- HttpOnly
+- SameSite=Lax
+- ホスト限定Cookie（Domainを指定しない）
+- Path=/
+- 本番・Beta環境ではSecureを有効化
+
+FrontendとBackendは同一サイト内に配備する。
+異なるサイトに配備した場合、SameSite=Laxによって
+CookieがクロスサイトのAPI通信に送信されない可能性がある。
+
+推奨する配備構成は以下のいずれかとする。
+
+1. 同一オリジンでリバースプロキシを利用する
+2. 同一サイト内のサブドメインにFrontendとAPIを分離する
+
+サブドメイン分離の場合は、CORSの許可Originと
+FRONTEND_ORIGINをFrontendの公開Originに一致させる。
+
+Beta・本番環境ではHTTPSを利用し、
+AUTH_COOKIE_SECURE=trueとする。
+
+### HTTPS配備時の設定例
+
+以下は説明用のドメインであり、実際の配備先に合わせて変更する。
+
+```dotenv
+GOOGLE_REDIRECT_URI=https://api.hobbix.example/auth/google/callback
+FRONTEND_ORIGIN=https://hobbix.example
+AUTH_COOKIE_SECURE=true
+```
+
+Google Callbackの公開パスは
+/auth/google/callback とする。
+
+公開パスを変更する場合は、APIルーティング、
+Cookie Path、Settingsの検証を合わせて見直す。
+
+### 認証関連ログの取り扱い
+
+認可コード、state、nonce、PKCE code verifier、
+生のセッショントークン、招待トークン、
+Googleの各種トークンおよびClient Secretはログに記録しない。
+
+BackendではUvicornアクセスログのクエリ文字列を除外し、
+SQLAlchemyのバインドパラメーターの表示を抑制する。
+
+リバースプロキシ、PostgreSQL、DBドライバー、
+監視サービス等についても、Beta配備前に
+機密情報がログに残らないことを確認する。
+
+### エラー時の取り扱い
+
+認証用Cookieが重複した場合は、任意の値を選択せず、
+認証処理またはログアウト処理を拒否する。
+
+- Google Callback：invalid_flow
+- GET /auth/me：401
+- POST /auth/logout：400
+
+ログアウト時にCookieが存在しない場合や、
+対象セッションが既に失効している場合は204を返す。
+
+### Beta配備前の確認事項
+
+- HTTPSとSecure Cookieの確認
+- Frontend・APIの同一サイト配備
+- CORSおよびCSRFの実環境確認
+- Google Callback URLの一致
+- プロキシ・DB・監視基盤の機密ログ対策
+- 期限切れOIDC Flowの削除処理
+- 失効・期限切れセッションの保持期間と削除処理
+
 ## 推薦API
 
 ### POST /recommendations
@@ -279,6 +399,320 @@ EmbeddingにはE5モデルを使用します。
 
 現在の制約対象の解決は、
 限定的な対応表を使用した開発段階の実装です。
+
+### 登録済みの趣味から推薦を実行する場合
+
+登録済みの趣味に対して推薦を行う場合は、既存の趣味管理APIと推薦APIを組み合わせて利用します。
+
+1. `GET /interest-items/{item_id}` で本人の趣味情報を取得します。
+2. 取得した `name` を `interest_text` に変換します。
+3. 取得した `comment` を `liked_aspects` に変換します。
+4. ユーザーによる推薦実行操作に応じて、`POST /recommendations` を呼び出します。
+5. 取得した分析結果と推薦候補を表示します。
+
+理由が `null` の場合は、趣味名を基にした推薦が実行されます。
+
+趣味情報の取得にはセッション認証が必要です。401または404が返された場合は、推薦処理に進まず、適切なエラーを表示してください。
+
+また、既存データの理由が1000文字を超える場合は、推薦実行前にユーザーへ編集を促してください。自動的な切り詰めは行いません。
+
+現段階では、登録済み趣味専用の推薦APIは設けず、既存APIの組み合わせによって実現します。
+
+## 趣味管理API（Interest Item API）
+
+### 認証・アクセス制御
+
+趣味管理APIを利用するには、有効なHobbixセッションが必要です。
+
+- HttpOnly Cookieによるセッション認証を使用する。
+- 趣味データの所有者は、認証済みユーザーIDから決定する。
+- クライアントから指定されたユーザーIDは所有者の判定に使用しない。
+- 個人データを扱うレスポンスには `Cache-Control: no-store` を設定する。
+
+### エンドポイント
+
+| Method | Endpoint | 処理内容 |
+|---|---|---|
+| POST | `/interest-items` | 本人の趣味を登録 |
+| GET | `/interest-items` | 本人の趣味一覧を取得 |
+| GET | `/interest-items/{item_id}` | 本人の趣味の詳細を取得 |
+| PATCH | `/interest-items/{item_id}` | 本人の趣味を部分更新 |
+| DELETE | `/interest-items/{item_id}` | 本人の趣味を削除 |
+
+すべてのエンドポイントでセッション認証が必要です。
+
+POST・PATCH・DELETEでは、追加でCSRF検証を行います。
+
+他ユーザーが所有する趣味を指定した場合は、
+存在しない趣味を指定した場合と同様に404を返します。
+
+### リクエスト例
+
+```json
+{
+  "name": "ブルーアーカイブ",
+  "category": "game",
+  "comment": "世界観が好き"
+}
+```
+
+所有者のユーザーIDはBackend側で決定するため、
+リクエストに `user_id` を含める必要はありません。
+趣味名・カテゴリ・コメントにNUL文字（U+0000）が
+含まれている場合は、POST・PATCHともに422を返します。
+
+#### 趣味情報の部分更新
+
+`PATCH /interest-items/{item_id}`
+
+指定された項目のみを更新します。省略された項目は既存の値を維持します。
+
+- `name`：1〜200文字。明示的な `null` は422を返します。
+- `category`：1〜50文字。明示的な `null` は422を返します。
+- `comment`：任意項目。文字列を指定する場合は、前後の空白を除去したうえで1〜1000文字とします。
+- `comment` を省略した場合は、既存の理由を維持します。
+- `comment` に明示的な `null` を指定した場合は、既存の理由を削除します。
+- 空文字、空白のみの文字列、NUL文字を含む入力は受け付けません。
+- 空のリクエストボディおよび未定義のフィールドは422を返します。
+
+### 趣味データの削除
+
+DELETEリクエストでは、認証済みユーザーが所有する
+指定の趣味データを物理削除します。
+
+削除成功時は204を返し、レスポンス本文はありません。
+
+削除済みの趣味を再度指定した場合は404を返します。
+
+
+### Frontendとの連携
+
+趣味管理APIを呼び出す場合は、
+セッションCookieを送信するために以下を指定してください。
+
+```typescript
+credentials: "include"
+```
+
+POST・PATCH・DELETEの更新系リクエストでは、
+以下のCSRFヘッダーが必要です。
+
+```typescript
+"X-Hobbix-CSRF": "1"
+```
+
+JSON形式のリクエスト本文を送信する
+POST・PATCHでは、以下のヘッダーも指定してください。
+
+```typescript
+headers: {
+  "Content-Type": "application/json",
+  "X-Hobbix-CSRF": "1",
+}
+```
+
+DELETEはリクエスト本文を必要としないため、
+以下の設定で呼び出すことができます。
+
+```typescript
+{
+  method: "DELETE",
+  credentials: "include",
+  headers: {
+    "X-Hobbix-CSRF": "1",
+  },
+}
+```
+
+ブラウザのOriginはBackend側で設定された
+FrontendのOriginと一致する必要があります。
+
+### HTTPステータスコード
+
+| ステータス | 内容 |
+|---|---|
+| 200 | 一覧・詳細取得・更新成功 |
+| 201 | 趣味登録成功 |
+| 204 | 趣味削除成功 |
+| 401 | 未認証・無効なセッション |
+| 403 | CSRF検証失敗 |
+| 404 | 対象データが存在しない、または他ユーザーが所有している |
+| 422 | 入力検証失敗 |
+
+趣味IDには1以上2147483647以下の整数を指定してください。
+
+更新系操作では、CSRF検証が認証処理より先に
+失敗した場合、403が返されます。
+
+### データベースの所有者管理
+
+各趣味データは、必ず1人のユーザーに所属します。
+
+- `user_id`：UUID、NOT NULL
+- 外部キー：`users.id`
+- インデックス：`ix_interest_items_user_id`
+- ユーザー物理削除時：CASCADE
+
+ユーザーを無効化した場合、所有する趣味データは保持されます。
+
+### Migration適用時の注意事項
+
+対象Revision：`aa818b1bf5a5`
+
+今回のMigrationでは、既存の趣味テーブルに
+NOT NULLの所有者カラムを追加します。
+
+適用前に以下の手順を実施してください。
+
+1. Backendおよび趣味データへの書き込み処理を停止する。
+2. `interest_items` テーブルの既存データ件数を確認する。
+3. 既存データがある場合は、保存・移行・削除の方針を決定する。
+4. テーブルが空であることを確認し、Migrationを適用する。
+5. `uv run alembic check` でスキーマの整合性を確認する。
+
+Migration自体には、既存データを自動的に削除する処理はありません。
+
+Downgradeを行うと所有者情報が失われます。
+個人データが登録されている環境では、データ保全方針を
+決定せずにDowngradeしないでください。
+
+また、Downgrade後に旧バージョンの未認証APIを
+公開しないよう注意してください。
+
+#### バージョン切り戻し時の注意事項
+
+新版のBackendで理由がNULLの趣味を登録した後、旧版のBackendへ切り戻す場合は注意が必要です。
+
+旧版の読み取りSchemaは理由のNULLを許容していないため、対象レコードの取得時にレスポンスの検証エラーが発生する可能性があります。
+
+配備時にはMigrationを先に適用し、旧版Backendから新版Backendへの切り替えが完了してから、理由なしの趣味登録を有効にしてください。
+
+切り戻し時は事前にNULLレコードの有無を確認し、既存データを無断で削除・変更しないようにしてください。
+
+### PostgreSQL Smoke Test
+
+Backendディレクトリから、以下のコマンドを実行します。
+
+```powershell
+uv run python -m scripts.smoke_interest_item_ownership
+```
+
+検証項目：
+
+- Migrationの適用状態
+- テスト用ユーザー・セッションの作成
+- 認証済みユーザーによる趣味登録
+- ユーザー間のデータ分離
+- 趣味の詳細取得
+- 他ユーザーによる取得・更新・削除の拒否
+- 部分更新
+- 対象の趣味のみの削除
+- NOT NULL制約
+- 外部キー制約
+- CASCADE削除
+- テストデータのRollback
+
+開発・テスト専用のPostgreSQL環境で実行してください。
+
+本スクリプトは実DBを利用したルーター関数の直接検証です。
+HTTP全体の検証および複数接続による競合検証は対象外です。
+
+### 趣味の好きな理由について
+
+趣味の好きな理由（`comment`）は任意項目です。
+
+- 新規登録時に省略、または `null` を指定した場合は、理由なしとして登録します。
+- 更新時に省略した場合は、既存の理由を維持します。
+- 更新時に `null` を指定した場合は、既存の理由を削除します。
+- 文字列を指定する場合は、前後の空白を除去したうえで1〜1000文字とします。
+- 空文字、空白のみの文字列、NUL文字を含む入力は受け付けません。
+- 既存の1000文字を超える理由については、読み取り時の互換性を維持します。
+
+これにより、理由を入力した推薦と、趣味名のみを入力した推薦の双方に対応できるデータ構造としています。
+
+### Migrationの注意事項
+
+Revision `f440e92146fb` では、`interest_items.comment` のNOT NULL制約を解除しています。
+
+Upgradeによる既存データの削除・変更はありません。
+
+ただし、Downgrade時に理由がNULLのレコードが存在する場合は、NOT NULL制約を復元できません。事前に対象データを確認し、適切に対処してください。
+
+## 推薦履歴管理（Recommendation History）
+
+認証済みユーザーが推薦を実行し、その推薦時点の入力内容と分析結果・推薦候補を履歴として保存できます。
+
+### API一覧
+
+| Method | Endpoint | 内容 |
+|---|---|---|
+| POST | `/recommendation-history` | 推薦実行・履歴保存 |
+| GET | `/recommendation-history` | 本人の推薦履歴一覧取得 |
+| GET | `/recommendation-history/{history_id}` | 推薦履歴詳細取得 |
+| DELETE | `/recommendation-history/{history_id}` | 推薦履歴削除 |
+
+すべての推薦履歴APIにセッション認証が必要です。POST・DELETEでは、既存のCSRF検証も適用されます。
+
+Frontendから呼び出す際は `credentials: "include"` を指定してください。POST・DELETEでは `X-Hobbix-CSRF: 1` ヘッダーと、許可されたFrontend Originが必要です。
+
+### 推薦実行・履歴保存
+
+リクエスト形式は既存推薦APIと同様に、`interest_text` と任意の `liked_aspects` を使用します。
+
+成功時は201を返し、既存の推薦レスポンスに履歴ID、推薦時の入力内容、保存形式のバージョン、作成日時が追加されます。
+
+推薦結果が0件の場合も正常な結果として保存します。推薦処理や認証に失敗した場合は、履歴を保存しません。
+
+既存の `POST /recommendations` は従来どおり利用でき、推薦履歴を保存しません。
+
+### 履歴一覧とページネーション
+
+推薦履歴は作成日時の降順、同一日時の場合は履歴IDの降順で取得します。
+
+- `limit`：取得件数。初期値20、1〜100。
+- `offset`：取得開始位置。初期値0、0〜2147483647。
+
+対象履歴が存在しない場合は、空の配列を返します。
+
+### データ管理方針
+
+推薦履歴は推薦時点のスナップショットとして保存します。
+
+- 元の趣味情報や推薦候補が更新・削除されても、過去の推薦履歴を維持します。
+- 推薦候補の内容と順序を保持します。
+- 推薦履歴は本人のみが取得・削除できます。
+- 他ユーザーの履歴を指定した場合は404を返します。
+- 履歴の編集APIは提供しません。
+- 推薦履歴を他ユーザーへ自動的に公開することはありません。
+- ユーザーの物理削除時は、所有する推薦履歴も削除されます。
+
+### トランザクション管理
+
+推薦処理の開始前に認証トランザクションを終了し、長時間の推薦処理中に認証セッションの行ロックを保持しないようにしています。
+
+推薦完了後は、保存前にセッション認証を再実行します。失効・期限切れ・ユーザー無効化を検出した場合は、履歴の保存を拒否します。
+
+### Migrationと検証
+
+Migration Revision：`81cb6436ee18`
+
+推薦履歴テーブル `recommendation_histories` を追加します。既存テーブルに対する変更やデータ移行はありません。
+
+Downgradeすると推薦履歴テーブル内のデータが削除されるため、実施前に対象DBのデータを確認してください。
+
+PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用して以下のコマンドで実行できます。
+
+`uv run python -m scripts.smoke_recommendation_history`
+
+### 今後の拡張予定
+
+- 推薦結果のSNS共有
+- 複数趣味を利用した推薦
+- Taste Profileへの活用
+- Cursor Pagination
+- 推薦実行の重複防止・利用回数制御
+
+現段階では、これらの拡張機能は実装対象外とします。
 
 ## 自動テスト
 

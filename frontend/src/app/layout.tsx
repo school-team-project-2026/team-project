@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PostProvider } from "@/features/posts/PostProvider";
+import { AuthProvider } from "@/features/auth/AuthProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,9 +16,11 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <body>
-        <PostProvider>
-          {children}
-        </PostProvider>
+        <AuthProvider>
+          <PostProvider>
+            {children}
+          </PostProvider>
+        </AuthProvider>
       </body>
     </html>
   );
