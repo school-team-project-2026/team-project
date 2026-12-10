@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import {useState} from "react";
-import { fetchRecommendations } from "./api";
+import { createRecommendationHistory } from "./api";
 
 
 export default function HobbyInput(){
@@ -24,7 +24,7 @@ export default function HobbyInput(){
         setError(null);
 
         try{
-            const data = await fetchRecommendations({
+            const data = await createRecommendationHistory({
                 interest_text: hobby.trim(),
                 liked_aspects: reason.trim() || undefined,
             });
@@ -32,6 +32,7 @@ export default function HobbyInput(){
             sessionStorage.setItem(
                 "abstractionResult",
                 JSON.stringify({
+                    historyId:data.id,
                     hobby: hobby.trim(),
                     reason: reason.trim(),
                     result: data,
