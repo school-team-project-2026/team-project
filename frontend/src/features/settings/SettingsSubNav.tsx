@@ -1,3 +1,5 @@
+//SettingsSubNav.tsx
+
 import {
   BiUser,
   BiBell,
@@ -14,11 +16,19 @@ const menuItems = [
   { id: 'display', label: '表示', icon: BiPalette },
   { id: 'accessibility', label: 'アクセシビリティ', icon: BiUniversalAccess },
   { id: 'support', label: 'サポート', icon: BiHelpCircle },
-];
+] as const;
+
+export type SettingsMenuId = (typeof menuItems)[number]['id'];
+
+export const isSettingsMenuId = (
+menuId: string
+): menuId is SettingsMenuId =>
+menuItems.some((item) => item.id === menuId);
+
 
 interface SettingsSubNavProps {
-  activeMenu: string;
-  onSelectMenu: (id: string) => void;
+activeMenu: SettingsMenuId;
+onSelectMenu: (id: SettingsMenuId) => void;
 }
 
 export function SettingsSubNav({

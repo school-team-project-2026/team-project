@@ -4,20 +4,30 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Header } from '@/components/header/header';
-import { SettingsSubNav } from '@/features/settings/SettingsSubNav';
-import { ProfileSummaryCard } from '@/features/settings/ProfileSummaryCard';
-import { AccountSection } from '@/features/settings/AccountSection';
-import { NotificationSection } from '@/features/settings/NotificationSection';
-import { PrivacySection } from '@/features/settings/PrivacySection';
-import { DisplaySection } from '@/features/settings/DisplaySection';
-import { DangerZoneCard } from '@/features/settings/DangerZoneCard';
+import {SettingsSubNav, 
+  isSettingsMenuId, 
+  type SettingsMenuId, 
+} from '@/features/settings/SettingsSubNav';
 import { SettingsModal } from '@/features/settings/SettingsModal';
+import { SettingsContent } from '@/features/settings/SettingsContent';
 import { useUserSettings } from '@/features/settings/useUserSettings';
 import AuthGuard from '@/features/auth/AuthGuard';
 
+
+
 export default function SettingsPage() {
   const router = useRouter();
-  const [activeMenu, setActiveMenu] = useState('account');
+
+  // 【追加】ログアウト処理
+  // 注意：現時点では画面遷移のみ。認証状態の解除処理は別途必要。
+  const handleLogout = () => {
+    router.push('/login');
+  };
+
+  // 【変更】activeMenu に Union 型を指定
+  const [activeMenu, setActiveMenu] =
+    useState<SettingsMenuId>('account');
+
   const {
     settings,
     isSaving,
@@ -29,13 +39,13 @@ export default function SettingsPage() {
     deleteAccount,
   } = useUserSettings();
 
+  // 【変更】不正なメニューIDを状態に設定しない
   const handleSelectMenu = (menuId: string) => {
-    setActiveMenu(menuId);
-    const target = document.getElementById(`section-${menuId}`);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (isSettingsMenuId(menuId)) {
+      setActiveMenu(menuId);
     }
   };
+
 
   return (
     <AuthGuard>
@@ -89,41 +99,17 @@ export default function SettingsPage() {
                 activeMenu={activeMenu}
                 onSelectMenu={handleSelectMenu}
               />
+              <SettingsContent
+                activeMenu={activeMenu}
+                settings={settings}
+                onOpenModal={openModal}
+                onToggleNotification={(key) =>
+                 applyChange(settings.toggleNotification(key))
+                }
+                onLogout={handleLogout}
+              />
 
-              <div className="flex-1 space-y-6">
-                <ProfileSummaryCard
-                  settings={settings}
-                  onEdit={() => openModal('profile')}
-                />
-
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <AccountSection
-                    settings={settings}
-                    onOpenModal={openModal}
-                  />
-                  <NotificationSection
-                    settings={settings}
-                    onToggle={(key) =>
-                      applyChange(settings.toggleNotification(key))
-                    }
-                  />
-                  <PrivacySection
-                    settings={settings}
-                    onTogglePrivate={() =>
-                      applyChange(settings.togglePrivateAccount())
-                    }
-                    onOpenModal={openModal}
-                  />
-                  <DisplaySection
-                    settings={settings}
-                    onOpenModal={openModal}
-                  />
-                </div>
-
-                <DangerZoneCard
-                  onConfirmClick={() => openModal('deleteAccount')}
-                />
-              </div>
+              
             </div>
           </div>
         </main>
