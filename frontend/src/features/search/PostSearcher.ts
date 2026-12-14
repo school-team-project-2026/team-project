@@ -17,7 +17,7 @@ export class PostSearcher {
     const filteredPosts = hobbyFilteredPosts.filter((post) =>
         !trimmedQuery ||
         post.content.toLowerCase().includes(trimmedQuery) ||
-        post.hobby.toLowerCase().includes(trimmedQuery)
+        post.hobby_label.toLowerCase().includes(trimmedQuery)
       );
 
     return sortPosts(filteredPosts, sortBy);
