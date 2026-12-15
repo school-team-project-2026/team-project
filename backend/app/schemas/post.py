@@ -76,3 +76,12 @@ class PostRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     is_mine: bool
+
+
+class PostFeedRead(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    items: list[PostRead]
+    next_cursor: str | None
