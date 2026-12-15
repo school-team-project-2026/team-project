@@ -17,6 +17,9 @@ interface SettingsModalProps {
   onDeleteAccount: () => Promise<void>;
   onClose: () => void;
 }
+type SettingsModalContentProps = Omit<SettingsModalProps, 'modalType'> & {
+  modalType: Exclude<EditModalType, null>;
+};
 
 const TITLES: Record<Exclude<EditModalType, null>, string> = {
   profile: 'プロフィール編集',
@@ -71,38 +74,49 @@ const SELECT_CONFIGS = {
   },
 } as const;
 
-export function SettingsModal({
+export function SettingsModal(props: SettingsModalProps) {
+  const { modalType } = props;
+
+  if (!modalType) return null;
+
+  return (
+    <SettingsModalContent
+      key={modalType}
+      {...props}
+      modalType={modalType}
+    />
+  );
+}
+
+function SettingsModalContent({
   modalType,
   settings,
   onUpdate,
   onDeleteAccount,
   onClose,
-}: SettingsModalProps) {
-  const [inputs, setInputs] = useState(['', '', '']);
+}: SettingsModalContentProps) {
+  const [inputs, setInputs] = useState<string[]>(() => {
+    if (modalType === 'profile') {
+      return [settings.data.name, settings.data.bio || '', ''];
+    }
+
+    if (modalType === 'username') {
+      return [settings.data.username.replace(/^@/, ''), '', ''];
+    }
+
+    return ['', '', ''];
+  });
+
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setError('');
-    if (modalType === 'profile') {
-      setInputs([settings.data.name, settings.data.bio || '', '']);
-    } else if (modalType === 'username') {
-      setInputs([settings.data.username.replace(/^@/, ''), '', '']);
-    
-    } else {
-      setInputs(['', '', '']);
-    }
-  }, [modalType, settings]);
-
-  useEffect(() => {
-    if (!modalType) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalType, onClose]);
-
-  if (!modalType) return null;
+  }, [onClose]);
 
   const setField = (index: number, value: string) => {
     setError('');
@@ -231,9 +245,6 @@ export function SettingsModal({
               </div>
             )}
 
-            
-
-           
             {modalType === 'password' &&
               [
                 '現在のパスワード',

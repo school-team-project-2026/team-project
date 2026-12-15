@@ -13,18 +13,13 @@ import { SettingsContent } from '@/features/settings/SettingsContent';
 import { useUserSettings } from '@/features/settings/useUserSettings';
 import AuthGuard from '@/features/auth/AuthGuard';
 
-
-
 export default function SettingsPage() {
   const router = useRouter();
 
-  // 【追加】ログアウト処理
-  // 注意：現時点では画面遷移のみ。認証状態の解除処理は別途必要。
   const handleLogout = () => {
     router.push('/login');
   };
 
-  // 【変更】activeMenu に Union 型を指定
   const [activeMenu, setActiveMenu] =
     useState<SettingsMenuId>('account');
 
@@ -39,13 +34,11 @@ export default function SettingsPage() {
     deleteAccount,
   } = useUserSettings();
 
-  // 【変更】不正なメニューIDを状態に設定しない
   const handleSelectMenu = (menuId: string) => {
     if (isSettingsMenuId(menuId)) {
       setActiveMenu(menuId);
     }
   };
-
 
   return (
     <AuthGuard>
@@ -109,7 +102,6 @@ export default function SettingsPage() {
                 onLogout={handleLogout}
               />
 
-              
             </div>
           </div>
         </main>

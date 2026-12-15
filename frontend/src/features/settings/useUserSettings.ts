@@ -31,7 +31,6 @@ const initialDbData: UserSettingsData = {
 };
 
   // TODO: 将来的にバックエンドAPI（PUT /api/users/me/settings 等）へ置き換える
-// 【変更】仮実装では引数を使用しないため、引数を削除
 async function saveSettingsToDatabase(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 400));
 
@@ -50,7 +49,6 @@ export function useUserSettings() {
     () => new UserSettings(initialDbData),
   );
 
-  // 【変更】初回表示後にlocalStorageから表示設定を読み込む
   // 初期値をサーバーと統一するため、読み込みはuseEffect内で行う
   useEffect(() => {
     try {
@@ -59,7 +57,6 @@ export function useUserSettings() {
       );
 
       if (savedDisplay) {
-        // 【変更】localStorageの読み込み後に状態を更新するため、
         // この行に限りreact-hooks/set-state-in-effectを抑制する
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setSettings((currentSettings) =>
@@ -73,8 +70,6 @@ export function useUserSettings() {
       // localStorageを読み込めない場合は初期設定を使用する
     }
   }, []);
-
-
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
