@@ -2,7 +2,17 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import (
+    String,
+    and_,
+    case,
+    cast,
+    delete,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUserId
@@ -10,7 +20,18 @@ from app.core.auth_http import require_csrf
 from app.core.auth_route import PrivateRoute
 from app.db.session import get_db
 from app.models.post import Post, PostUpdateTimestamp
-from app.schemas.post import PostCreate, PostRead, PostUpdate
+from app.schemas.post import (
+    HobbyLabel,
+    PostCreate,
+    PostFeedRead,
+    PostRead,
+    PostUpdate,
+)
+from app.services.post_feed_cursor import (
+    MAX_CURSOR_LENGTH,
+    decode_post_feed_cursor,
+    encode_post_feed_cursor,
+)
 
 router = APIRouter(
     prefix="/posts",
@@ -108,6 +129,125 @@ def list_posts(
             )
             for post in posts
         ]
+
+        session.commit()
+
+    except Exception:
+        session.rollback()
+        raise
+
+    return result
+
+
+@router.get(
+    "/feed",
+    response_model=PostFeedRead,
+    responses={
+        401: {"description": "認証が必要です。"},
+        422: {"description": "検索条件またはカーソルが不正です。"},
+    },
+)
+def list_post_feed(
+    user_id: CurrentUserId,
+    session: DbSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    hobby_label: Annotated[HobbyLabel | None, Query()] = None,
+    cursor: Annotated[
+        str | None,
+        Query(min_length=1, max_length=MAX_CURSOR_LENGTH),
+    ] = None,
+) -> PostFeedRead:
+    try:
+        statement = select(Post)
+
+        is_sqlite = session.get_bind().dialect.name == "sqlite"
+
+        created_at_key = Post.created_at
+
+        if is_sqlite:
+            raw_timestamp = cast(Post.created_at, String)
+
+            created_at_key = case(
+                (
+                    func.length(raw_timestamp) == 19,
+                    raw_timestamp + ".000000",
+                ),
+                else_=func.substr(
+                    raw_timestamp + "000000",
+                    1,
+                    26,
+                    type_=String,
+                ),
+            )
+
+        if hobby_label is not None:
+            statement = statement.where(
+                Post.hobby_label == hobby_label,
+            )
+
+        if cursor is not None:
+            try:
+                position = decode_post_feed_cursor(
+                    cursor,
+                    hobby_label=hobby_label,
+                )
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="Invalid cursor.",
+                ) from exc
+
+            cursor_timestamp = position.created_at
+
+            if is_sqlite:
+                cursor_timestamp = position.created_at.replace(
+                    tzinfo=None,
+                ).isoformat(
+                    sep=" ",
+                    timespec="microseconds",
+                )
+
+            statement = statement.where(
+                or_(
+                    created_at_key < cursor_timestamp,
+                    and_(
+                        created_at_key == cursor_timestamp,
+                        Post.id < position.post_id,
+                    ),
+                ),
+            )
+
+        statement = statement.order_by(
+            created_at_key.desc(),
+            Post.id.desc(),
+        ).limit(limit + 1)
+
+        posts = session.scalars(statement).all()
+
+        has_next_page = len(posts) > limit
+        page_posts = posts[:limit]
+
+        next_cursor = None
+
+        if has_next_page:
+            last_post = page_posts[-1]
+
+            next_cursor = encode_post_feed_cursor(
+                created_at=last_post.created_at,
+                post_id=last_post.id,
+                hobby_label=hobby_label,
+            )
+
+        result = PostFeedRead(
+            items=[
+                build_post_read(
+                    post,
+                    current_user_id=user_id,
+                )
+                for post in page_posts
+            ],
+            next_cursor=next_cursor,
+        )
 
         session.commit()
 
