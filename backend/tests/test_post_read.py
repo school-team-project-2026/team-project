@@ -23,6 +23,7 @@ PUBLIC_FIELDS = {
     "is_mine",
     "like_count",
     "is_liked",
+    "shared_recommendation",
 }
 
 

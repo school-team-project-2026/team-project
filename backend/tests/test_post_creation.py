@@ -93,11 +93,13 @@ def test_create_post(client: TestClient) -> None:
         "is_mine",
         "like_count",
         "is_liked",
+        "shared_recommendation",
     }
 
     assert data["hobby_label"] == "音楽"
     assert data["content"] == "ジャズが好きです。"
     assert data["is_mine"] is True
+    assert data["shared_recommendation"] is None
 
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["Referrer-Policy"] == "no-referrer"

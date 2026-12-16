@@ -28,12 +28,19 @@ from app.schemas.post import (
     PostFeedRead,
     PostLikeRead,
     PostRead,
+    PostRecommendationShareCreate,
     PostUpdate,
+    SharedRecommendationRead,
 )
 from app.services.post_feed_cursor import (
     MAX_CURSOR_LENGTH,
     decode_post_feed_cursor,
     encode_post_feed_cursor,
+)
+from app.services.recommendation_sharing import (
+    InvalidRecommendationSnapshotError,
+    RecommendationShareNotFoundError,
+    load_shared_recommendation,
 )
 
 router = APIRouter(
@@ -52,6 +59,15 @@ def build_post_read(
     like_count: int,
     is_liked: bool,
 ) -> PostRead:
+    shared_recommendation = None
+
+    if post.shared_candidate_id is not None:
+        shared_recommendation = SharedRecommendationRead(
+            candidate_id=post.shared_candidate_id,
+            name=post.shared_candidate_name,
+            domain=post.shared_candidate_domain,
+        )
+
     return PostRead(
         id=post.id,
         hobby_label=post.hobby_label,
@@ -61,6 +77,7 @@ def build_post_read(
         is_mine=post.author_user_id == current_user_id,
         like_count=like_count,
         is_liked=is_liked,
+        shared_recommendation=shared_recommendation,
     )
 
 
@@ -216,6 +233,77 @@ def create_post(
         )
 
         session.commit()
+
+    except Exception:
+        session.rollback()
+        raise
+
+    return result
+
+
+@router.post(
+    "/recommendation-shares",
+    response_model=PostRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_csrf)],
+    responses={
+        401: {"description": "認証が必要です。"},
+        403: {"description": "CSRF検証に失敗しました。"},
+        404: {"description": "推薦結果が見つかりません。"},
+        409: {"description": "推薦結果を共有できません。"},
+    },
+    summary="推薦結果をSNSに共有",
+)
+def share_recommendation(
+    payload: PostRecommendationShareCreate,
+    user_id: CurrentUserId,
+    session: DbSession,
+) -> PostRead:
+    try:
+        shared = load_shared_recommendation(
+            session,
+            history_id=payload.history_id,
+            user_id=user_id,
+            candidate_id=payload.candidate_id,
+        )
+
+        post = Post(
+            author_user_id=user_id,
+            hobby_label=shared.domain,
+            content=payload.content,
+            shared_candidate_id=shared.candidate_id,
+            shared_candidate_name=shared.name,
+            shared_candidate_domain=shared.domain,
+        )
+
+        session.add(post)
+        session.flush()
+        session.refresh(post)
+
+        result = build_post_read(
+            post,
+            current_user_id=user_id,
+            like_count=0,
+            is_liked=False,
+        )
+
+        session.commit()
+
+    except RecommendationShareNotFoundError:
+        session.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Recommendation not found.",
+        ) from None
+
+    except InvalidRecommendationSnapshotError:
+        session.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Recommendation cannot be shared.",
+        ) from None
 
     except Exception:
         session.rollback()
