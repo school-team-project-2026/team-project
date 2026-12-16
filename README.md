@@ -726,9 +726,12 @@ PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用�
 |---|---|---|---|---|---|
 | POST | `/posts` | 投稿作成 | 必須 | 必須 | 201 |
 | GET | `/posts` | 投稿一覧取得 | 必須 | 不要 | 200 |
+| GET | `/posts/feed` | フィード取得 | 必須 | 不要 | 200 |
 | GET | `/posts/{post_id}` | 投稿詳細取得 | 必須 | 不要 | 200 |
 | PATCH | `/posts/{post_id}` | 投稿編集 | 必須 | 必須 | 200 |
 | DELETE | `/posts/{post_id}` | 投稿削除 | 必須 | 必須 | 204 |
+| PUT | `/posts/{post_id}/like` | いいね登録 | 必須 | 必須 | 200 |
+| DELETE | `/posts/{post_id}/like` | いいね解除 | 必須 | 必須 | 200 |
 
 ### 認証・権限制御
 
@@ -736,7 +739,7 @@ PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用�
 
 FrontendからAPIを呼び出す際は、`credentials: "include"` を指定してください。
 
-POST・PATCH・DELETEでは、設定済みのFrontend Originと
+POST・PUT・PATCH・DELETEでは、設定済みのFrontend Originと
 `X-Hobbix-CSRF: 1` ヘッダーが必要です。
 
 - ログイン済みユーザーは他ユーザーの投稿も閲覧できます。
@@ -787,7 +790,9 @@ POST・PATCH・DELETEでは、設定済みのFrontend Originと
   "content": "最近、ジャズを聴くことにハマっています。",
   "created_at": "2026-12-10T03:00:00Z",
   "updated_at": "2026-12-10T03:00:00Z",
-  "is_mine": true
+  "is_mine": true,
+  "like_count": 0,
+  "is_liked": false
 }
 ```
 
@@ -799,6 +804,8 @@ POST・PATCH・DELETEでは、設定済みのFrontend Originと
 | created_at | string (date-time) | 作成日時 |
 | updated_at | string (date-time) | 更新日時 |
 | is_mine | boolean | 閲覧者自身の投稿かどうか |
+| like_count | integer | 投稿のいいね総数（0以上） |
+| is_liked | boolean | 閲覧者がこの投稿にいいねしているかどうか |
 
 投稿者のユーザーID、表示名、メールアドレス、外部認証情報は返しません。
 
@@ -948,7 +955,7 @@ uv run python -m scripts.smoke_post_foundation --confirm-development-db
 
 - タイムラインの高度化
 - 趣味ラベルによるフィルタリング
-- いいね・人気順表示
+- いいね数によるサーバー側の人気順取得
 - 投稿検索
 - AI推薦結果の共有
 - プロフィール・コメント・フォロー
@@ -997,7 +1004,83 @@ uv run python -m scripts.smoke_post_foundation --confirm-development-db
 
 カーソル方式は投稿一覧のスナップショットを固定するものではありません。ページ取得中に投稿が追加・削除された場合も、前回の取得位置を基準に検索を続行します。
 
-今回の変更ではDBモデルおよびMigrationの追加・変更はありません。
+フィード取得には既存の `posts` テーブルを使用します。
+
+### 投稿へのいいね機能
+
+ログイン済みユーザーは、投稿に対していいねの登録・解除ができます。
+
+#### API一覧
+
+| Method | Endpoint | 説明 | 成功時のステータス |
+| --- | --- | --- | --- |
+| PUT | `/posts/{post_id}/like` | いいねを登録 | 200 |
+| DELETE | `/posts/{post_id}/like` | いいねを解除 | 200 |
+
+両APIともセッション認証とCSRF検証が必要です。リクエストボディは不要です。
+
+レスポンス例：
+
+```json
+{
+  "post_id": "00000000-0000-0000-0000-000000000001",
+  "like_count": 3,
+  "is_liked": true
+}
+```
+
+- `like_count`：対象投稿のいいね総数
+- `is_liked`：現在のログインユーザーがいいねしているかどうか
+- 同じユーザーが同じ投稿に複数回いいねしても、重複登録されません。
+- 登録済みのいいねの再登録、未登録のいいねの解除は正常終了します。
+- 自分自身の投稿にもいいねできます。
+- 未認証時は401、CSRF検証失敗時は403、不正な投稿UUIDには422を返します。
+- 存在しない投稿への操作は404を返します。
+- いいねしたユーザーのID・氏名などは公開しません。
+
+#### 投稿レスポンスの変更
+
+投稿作成・一覧・詳細・更新・フィードのレスポンスに、`like_count` と `is_liked` を追加しました。新規投稿では、それぞれ0とfalseになります。
+
+投稿一覧およびフィードでは、投稿といいね情報をまとめて取得し、投稿ごとに個別のSQLを発行しない構成としています。
+
+#### DB・トランザクション
+
+`post_likes` テーブルは `post_id` と `user_id` の複合主キーを持ちます。
+投稿またはユーザーが削除された場合、関連するいいねもCASCADEで削除されます。
+
+Migrationは `92265442e34b`（親Revisionは `84cac36d93ed`）です。新しいBackendを起動する前に適用してください。Downgradeでは `post_likes` テーブルと保存済みのいいねが削除されます。
+
+いいね登録・解除時はPostgreSQLの投稿行ロックを使用し、同じ投稿への並行操作を直列化します。処理中に例外が発生した場合はRollbackします。
+
+#### Frontend連携
+
+- Cookie認証のため、API通信では `credentials: "include"` を指定してください。
+- PUT・DELETEには `X-Hobbix-CSRF: 1` ヘッダーが必要です。
+- いいねボタンの表示状態には `is_liked` を使用します。
+- 操作成功後はレスポンスの `like_count` と `is_liked` で表示を更新してください。
+- `like_count` には自分のいいねも含まれます。表示時は取得した値をそのまま使ってください。
+- 通信失敗時は表示状態を維持するか、投稿情報を再取得してください。
+
+#### PostgreSQL Smoke Test
+
+開発用DBにMigration `92265442e34b` を適用した状態で、以下を実行します。
+
+```powershell
+uv run python -m scripts.smoke_post_likes --confirm-development-db
+```
+
+検証項目：
+
+1. 同一ユーザーの別セッションによる同時いいね
+2. 異なるユーザーによる同時いいね
+3. いいねと解除の競合
+4. 解除といいねの競合
+5. 投稿削除が先行する競合
+6. いいねが先行する投稿削除との競合
+7. 詳細取得中に本文編集といいね登録が確定しても、同じ取得時点の本文といいね情報を返すこと
+
+テストで生成したユーザー・投稿・セッション・いいねは終了時に削除します。強制終了などでCleanupが実行されない場合、テストデータが残る可能性があります。必ず開発用DBで実行してください。
 
 ## 自動テスト
 
