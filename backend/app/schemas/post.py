@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
     with_config,
 )
 
@@ -32,6 +33,66 @@ PostContent = Annotated[
         pattern=r"^[^\x00]*$",
     ),
 ]
+
+SharedCandidateId = Annotated[
+    int,
+    Field(
+        strict=True,
+        ge=1,
+        le=2_147_483_647,
+    ),
+]
+
+SharedCandidateName = Annotated[
+    str,
+    StringConstraints(
+        strict=True,
+        strip_whitespace=True,
+        min_length=1,
+        max_length=200,
+        pattern=r"^[^\x00]*$",
+    ),
+]
+
+
+class PostRecommendationShareCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    history_id: UUID
+    candidate_id: SharedCandidateId
+    content: PostContent
+
+
+class SharedRecommendationRead(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    candidate_id: SharedCandidateId
+    name: SharedCandidateName
+    domain: HobbyLabel
+
+    @field_validator(
+        "name",
+        "domain",
+        mode="before",
+    )
+    @classmethod
+    def validate_unicode(
+        cls,
+        value: object,
+    ) -> object:
+        if isinstance(value, str):
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError(
+                    "Invalid Unicode text.",
+                ) from None
+
+        return value
 
 
 class PostCreate(BaseModel):
@@ -78,6 +139,7 @@ class PostRead(BaseModel):
     is_mine: bool
     like_count: int = Field(ge=0)
     is_liked: bool
+    shared_recommendation: SharedRecommendationRead | None
 
 
 class PostFeedRead(BaseModel):

@@ -24,7 +24,7 @@ from scripts.smoke_post_foundation import (
     wait_for_blocking,
 )
 
-EXPECTED_REVISION = "92265442e34b"
+EXPECTED_REVISION = "804f7547d186"
 
 
 def run_overlap(

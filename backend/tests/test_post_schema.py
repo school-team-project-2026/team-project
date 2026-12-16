@@ -227,6 +227,7 @@ def test_post_read_exposes_only_allowed_fields(
         is_mine=is_mine,
         like_count=3,
         is_liked=True,
+        shared_recommendation=None,
     )
 
     data = result.model_dump(mode="json")
@@ -240,6 +241,7 @@ def test_post_read_exposes_only_allowed_fields(
         "is_mine",
         "like_count",
         "is_liked",
+        "shared_recommendation",
     }
 
     assert data["is_mine"] is is_mine

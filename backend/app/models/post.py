@@ -2,9 +2,11 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Uuid,
     column,
@@ -59,6 +61,21 @@ class Post(Base):
             "created_at",
             "id",
         ),
+        CheckConstraint(
+            "("
+            "shared_candidate_id IS NULL "
+            "AND shared_candidate_name IS NULL "
+            "AND shared_candidate_domain IS NULL"
+            ") OR ("
+            "shared_candidate_id IS NOT NULL "
+            "AND shared_candidate_name IS NOT NULL "
+            "AND shared_candidate_domain IS NOT NULL "
+            "AND shared_candidate_id > 0 "
+            "AND length(shared_candidate_name) BETWEEN 1 AND 200 "
+            "AND length(shared_candidate_domain) BETWEEN 1 AND 50"
+            ")",
+            name="ck_posts_shared_recommendation_fields",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -86,6 +103,21 @@ class Post(Base):
     content: Mapped[str] = mapped_column(
         String(500),
         nullable=False,
+    )
+
+    shared_candidate_id: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    shared_candidate_name: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+    )
+
+    shared_candidate_domain: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(

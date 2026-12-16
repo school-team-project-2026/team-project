@@ -706,7 +706,6 @@ PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用�
 
 ### 今後の拡張予定
 
-- 推薦結果のSNS共有
 - 複数趣味を利用した推薦
 - Taste Profileへの活用
 - Cursor Pagination
@@ -732,6 +731,7 @@ PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用�
 | DELETE | `/posts/{post_id}` | 投稿削除 | 必須 | 必須 | 204 |
 | PUT | `/posts/{post_id}/like` | いいね登録 | 必須 | 必須 | 200 |
 | DELETE | `/posts/{post_id}/like` | いいね解除 | 必須 | 必須 | 200 |
+| POST | `/posts/recommendation-shares` | 推薦結果の共有投稿作成 | 201 |
 
 ### 認証・権限制御
 
@@ -793,6 +793,7 @@ POST・PUT・PATCH・DELETEでは、設定済みのFrontend Originと
   "is_mine": true,
   "like_count": 0,
   "is_liked": false
+  "shared_recommendation": null
 }
 ```
 
@@ -806,6 +807,7 @@ POST・PUT・PATCH・DELETEでは、設定済みのFrontend Originと
 | is_mine | boolean | 閲覧者自身の投稿かどうか |
 | like_count | integer | 投稿のいいね総数（0以上） |
 | is_liked | boolean | 閲覧者がこの投稿にいいねしているかどうか |
+| shared_recommendation | string | 共有された推薦候補情報 |
 
 投稿者のユーザーID、表示名、メールアドレス、外部認証情報は返しません。
 
@@ -957,7 +959,6 @@ uv run python -m scripts.smoke_post_foundation --confirm-development-db
 - 趣味ラベルによるフィルタリング
 - いいね数によるサーバー側の人気順取得
 - 投稿検索
-- AI推薦結果の共有
 - プロフィール・コメント・フォロー
 - 投稿画像
 - 通報・ブロック・モデレーション
@@ -1064,7 +1065,7 @@ Migrationは `92265442e34b`（親Revisionは `84cac36d93ed`）です。新しい
 
 #### PostgreSQL Smoke Test
 
-開発用DBにMigration `92265442e34b` を適用した状態で、以下を実行します。
+開発用DBにMigration `804f7547d186` を適用した状態で、以下を実行します。
 
 ```powershell
 uv run python -m scripts.smoke_post_likes --confirm-development-db
@@ -1081,6 +1082,172 @@ uv run python -m scripts.smoke_post_likes --confirm-development-db
 7. 詳細取得中に本文編集といいね登録が確定しても、同じ取得時点の本文といいね情報を返すこと
 
 テストで生成したユーザー・投稿・セッション・いいねは終了時に削除します。強制終了などでCleanupが実行されない場合、テストデータが残る可能性があります。必ず開発用DBで実行してください。
+
+### AI推薦結果のSNS共有
+
+本人の推薦履歴に保存された候補を選択し、SNS投稿として
+他のログイン済みユーザーに共有できます。
+
+#### API
+
+| Method | Endpoint | 成功時 |
+| --- | --- | --- |
+| POST | `/posts/recommendation-shares` | 201 |
+
+認証CookieおよびCSRF検証が必要です。
+
+リクエスト例：
+
+```json
+{
+  "history_id": "00000000-0000-0000-0000-000000000001",
+  "candidate_id": 1,
+  "content": "今度挑戦してみたいです！"
+}
+```
+
+- history_id：本人の推薦履歴ID
+- candidate_id：推薦履歴に含まれる候補ID
+- content：投稿本文（空白除去後1〜500文字）
+
+candidate_idは1〜2,147,483,647の整数です。
+候補名・分野・投稿者IDなどをクライアントから指定することは
+できません。
+
+保存済み推薦履歴から情報を取得するため、
+共有処理ではAIの再実行は行いません。
+
+#### レスポンス
+
+既存のPostReadにshared_recommendationを追加しました。
+
+共有投稿の場合：
+
+```json
+{
+  "shared_recommendation": {
+    "candidate_id": 1,
+    "name": "ボルダリング",
+    "domain": "スポーツ"
+  }
+}
+```
+
+通常投稿の場合：
+
+```json
+{
+  "shared_recommendation": null
+}
+```
+
+作成・一覧・フィード・詳細・編集のレスポンスに共通で含まれます。
+いいね専用APIのレスポンスに変更はありません。
+
+#### ステータスコード
+
+- 201：共有成功
+- 401：未認証
+- 403：CSRF検証失敗
+- 404：推薦履歴または候補が存在しない
+- 409：保存済み推薦結果が共有できない形式
+- 422：リクエストの入力検証失敗
+
+他ユーザーの推薦履歴に対する操作も404を返します。
+
+#### 公開情報とプライバシー
+
+共有対象は候補ID・候補名・分野、および本人が入力した投稿本文です。
+
+元の趣味、好きな理由、分析結果、抽出特徴、推薦理由、
+推薦履歴ID、投稿者IDは公開しません。
+
+共有候補の情報は投稿作成時点のスナップショットとして保存されます。
+元の推薦履歴や候補データを変更・削除しても共有投稿は残ります。
+
+共有済み投稿を削除する場合は、投稿削除APIを使用してください。
+
+#### 既存SNS機能との連携
+
+共有投稿も通常の投稿と同様に、一覧・フィード・詳細・編集・削除・
+いいね登録・解除を利用できます。
+
+投稿本文と趣味ラベルは編集できますが、
+共有された候補情報は編集できません。
+
+共有時の初期趣味ラベルには推薦候補の分野を使用します。
+フィードの絞り込みは投稿の趣味ラベルを基準とします。
+
+同じ候補を複数回共有した場合は、それぞれ独立した投稿になります。
+
+#### Database / Migration
+
+Revision：804f7547d186
+親Revision：92265442e34b
+
+postsテーブルに以下のNULL許容カラムを追加します。
+
+- shared_candidate_id
+- shared_candidate_name
+- shared_candidate_domain
+
+CHECK制約により、3項目すべてNULL、または3項目すべてが
+有効な共有情報である状態を保証します。
+
+共有情報は独立したスナップショットであるため、
+元の推薦履歴や候補テーブルへの外部キーは持ちません。
+
+Upgrade前に既存投稿を削除する必要はありません。
+
+Downgradeでは共有用カラムとCHECK制約を削除します。
+投稿本文は残りますが、保存済みの共有候補情報は失われます。
+
+#### DB制約の検証範囲
+
+DBのCHECK制約では、共有情報3項目のNULL整合性、候補IDの正値、
+候補名・分野の文字数を検証します。
+
+空白のみの文字列や不正な入力形式などの詳細な検証は、
+BackendのSchemaおよび共有サービスが担当します。
+
+共有情報をDBへ直接書き込む運用は想定していません。
+将来的にデータインポートや管理者による直接更新を導入する場合は、
+入力検証とDB制約の整合性を追加で検討する必要があります。
+
+#### Transaction / Concurrency
+
+共有時は本人の推薦履歴を行ロックし、共有投稿の作成・
+レスポンスモデル生成・Commitを同一トランザクションで処理します。
+
+共有が先に確定した場合、後続の履歴削除後も投稿は残ります。
+履歴削除が先に確定した場合、後続の共有処理は404になります。
+
+#### PostgreSQL Smoke Test
+
+開発用DBでMigration適用後に実行してください。
+
+```powershell
+uv run python -m scripts.smoke_recommendation_sharing --confirm-development-db
+```
+
+検証項目：
+
+1. 推薦共有が先行する履歴削除との競合
+2. 履歴削除が先行する推薦共有との競合
+3. 共有投稿の閲覧・いいね・削除時のCASCADE
+4. PostgreSQL上の共有情報CHECK制約
+
+テスト用データは終了時に削除します。
+強制終了などでCleanupに失敗するとテストデータが残る可能性があります。
+
+#### Frontend連携
+
+- 推薦履歴の候補単位で共有ボタンを表示する
+- 共有時に公開予定の候補名・分野・投稿本文を確認できるようにする
+- 共有済み投稿は元の履歴を削除しても残ることを明示する
+- POSTにはCookie認証およびX-Hobbix-CSRF: 1を使用する
+- shared_recommendationがNULLでなければ共有カードを表示する
+- 通信中は共有ボタンの連打を防止する
 
 ## 自動テスト
 
