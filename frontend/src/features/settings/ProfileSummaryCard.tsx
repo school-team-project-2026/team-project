@@ -1,5 +1,5 @@
 import { BiEditAlt } from 'react-icons/bi';
-import { UserSettings } from './UserSettings';
+import type { UserSettings } from './UserSettings';
 
 interface ProfileSummaryCardProps {
   settings: UserSettings;

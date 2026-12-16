@@ -1,6 +1,6 @@
 // DisplaySection.tsx
 import { BiPalette, BiGlobe, BiFontSize } from 'react-icons/bi';
-import { UserSettings, EditModalType } from './UserSettings';
+import type { UserSettings, EditModalType } from './UserSettings';
 import { SettingsCard, SettingsLinkRow } from './AccountSection';
 
 export function DisplaySection({

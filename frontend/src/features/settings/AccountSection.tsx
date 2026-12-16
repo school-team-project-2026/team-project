@@ -1,6 +1,6 @@
-import { ReactNode } from 'react';
-import { BiAt, BiEnvelope, BiKey, BiChevronRight } from 'react-icons/bi';
-import { UserSettings, EditModalType } from './UserSettings';
+import type { ReactNode, ElementType } from 'react';
+import { BiAt, BiKey, BiChevronRight, BiLogOut } from 'react-icons/bi';// 【追加】ログアウト用アイコン
+import type { UserSettings, EditModalType } from './UserSettings';
 
 // --- 共通UIパーツ（新規ファイルを作らずここに定義） ---
 export function SettingsCard({
@@ -35,7 +35,7 @@ export function SettingsLinkRow({
   value,
   onClick,
 }: {
-  icon: React.ElementType;
+  icon: ElementType;
   title: string;
   description: string;
   value: string;
@@ -73,7 +73,7 @@ export function SettingsToggleRow({
   checked,
   onChange,
 }: {
-  icon: React.ElementType;
+  icon: ElementType;
   title: string;
   description: string;
   checked: boolean;
@@ -114,9 +114,11 @@ export function SettingsToggleRow({
 export function AccountSection({
   settings,
   onOpenModal,
+  onLogout, 
 }: {
   settings: UserSettings;
   onOpenModal: (modal: EditModalType) => void;
+  onLogout: () => void; 
 }) {
   return (
     <SettingsCard
@@ -131,25 +133,21 @@ export function AccountSection({
         value={settings.data.username}
         onClick={() => onOpenModal('username')}
       />
-      <SettingsLinkRow
-        icon={BiEnvelope}
-        title="メールアドレス"
-        description={
-          settings.data.isEmailVerified
-            ? 'ログインと重要なお知らせに使用'
-            : `${settings.data.email} に認証メールを送信済みです`
-        }
-        value={settings.getEmailStatusLabel()}
-        onClick={() =>
-          onOpenModal(settings.data.isEmailVerified ? 'email' : 'verifyEmail')
-        }
-      />
+      
       <SettingsLinkRow
         icon={BiKey}
         title="パスワード"
         description={`最終更新 : ${settings.data.passwordLastUpdated}`}
         value="変更"
         onClick={() => onOpenModal('password')}
+      />
+
+      <SettingsLinkRow
+        icon={BiLogOut}
+        title="ログアウト"
+        description="このアカウントからログアウトします"
+        value="ログアウト"
+        onClick={onLogout}
       />
     </SettingsCard>
   );
