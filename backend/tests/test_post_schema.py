@@ -225,6 +225,8 @@ def test_post_read_exposes_only_allowed_fields(
         created_at=now,
         updated_at=now,
         is_mine=is_mine,
+        like_count=3,
+        is_liked=True,
     )
 
     data = result.model_dump(mode="json")
@@ -236,9 +238,13 @@ def test_post_read_exposes_only_allowed_fields(
         "created_at",
         "updated_at",
         "is_mine",
+        "like_count",
+        "is_liked",
     }
 
     assert data["is_mine"] is is_mine
+    assert result.like_count == 3
+    assert result.is_liked is True
 
 
 def test_post_read_rejects_author_information() -> None:

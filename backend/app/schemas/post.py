@@ -76,6 +76,8 @@ class PostRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     is_mine: bool
+    like_count: int = Field(ge=0)
+    is_liked: bool
 
 
 class PostFeedRead(BaseModel):
@@ -85,3 +87,13 @@ class PostFeedRead(BaseModel):
 
     items: list[PostRead]
     next_cursor: str | None
+
+
+class PostLikeRead(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    post_id: UUID
+    like_count: int = Field(ge=0)
+    is_liked: bool

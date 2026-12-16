@@ -5,6 +5,7 @@ from app.models.invitation import Invitation
 from app.models.oidc_flow import OIDCFlow
 from app.models.password_credential import PasswordCredential
 from app.models.post import Post
+from app.models.post_like import PostLike
 from app.models.recommendation_history import RecommendationHistory
 from app.models.user import User
 from app.models.user_session import UserSession
@@ -20,4 +21,5 @@ __all__ = [
     "UserSession",
     "RecommendationHistory",
     "Post",
+    "PostLike",
 ]

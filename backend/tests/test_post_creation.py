@@ -91,6 +91,8 @@ def test_create_post(client: TestClient) -> None:
         "created_at",
         "updated_at",
         "is_mine",
+        "like_count",
+        "is_liked",
     }
 
     assert data["hobby_label"] == "音楽"

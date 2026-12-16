@@ -21,7 +21,7 @@ from app.models.user import User
 from app.routers import posts as posts_router
 from app.services.session_service import create_session
 
-EXPECTED_REVISION = "84cac36d93ed"
+EXPECTED_REVISION = "92265442e34b"
 
 PUBLIC_FIELDS = {
     "id",
@@ -30,6 +30,8 @@ PUBLIC_FIELDS = {
     "created_at",
     "updated_at",
     "is_mine",
+    "like_count",
+    "is_liked",
 }
 
 

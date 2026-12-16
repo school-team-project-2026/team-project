@@ -21,6 +21,8 @@ PUBLIC_FIELDS = {
     "created_at",
     "updated_at",
     "is_mine",
+    "like_count",
+    "is_liked",
 }
 
 

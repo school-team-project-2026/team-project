@@ -20,7 +20,7 @@ from app.services.session_service import (
     revoke_session,
 )
 
-EXPECTED_REVISION = "84cac36d93ed"
+EXPECTED_REVISION = "92265442e34b"
 
 
 def make_request(token: str) -> Request:

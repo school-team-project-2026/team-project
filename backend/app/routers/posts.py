@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import (
+    Select,
     String,
     and_,
     case,
@@ -20,10 +21,12 @@ from app.core.auth_http import require_csrf
 from app.core.auth_route import PrivateRoute
 from app.db.session import get_db
 from app.models.post import Post, PostUpdateTimestamp
+from app.models.post_like import PostLike
 from app.schemas.post import (
     HobbyLabel,
     PostCreate,
     PostFeedRead,
+    PostLikeRead,
     PostRead,
     PostUpdate,
 )
@@ -45,6 +48,9 @@ DbSession = Annotated[Session, Depends(get_db)]
 def build_post_read(
     post: Post,
     current_user_id: UUID,
+    *,
+    like_count: int,
+    is_liked: bool,
 ) -> PostRead:
     return PostRead(
         id=post.id,
@@ -53,7 +59,127 @@ def build_post_read(
         created_at=post.created_at,
         updated_at=post.updated_at,
         is_mine=post.author_user_id == current_user_id,
+        like_count=like_count,
+        is_liked=is_liked,
     )
+
+
+def post_read_statement(
+    current_user_id: UUID,
+) -> Select[tuple[Post, int, bool]]:
+    like_count = (
+        select(func.count())
+        .select_from(PostLike)
+        .where(
+            PostLike.post_id == Post.id,
+        )
+        .correlate(Post)
+        .scalar_subquery()
+        .label("like_count")
+    )
+
+    is_liked = (
+        select(PostLike.post_id)
+        .where(
+            PostLike.post_id == Post.id,
+            PostLike.user_id == current_user_id,
+        )
+        .correlate(Post)
+        .exists()
+        .label("is_liked")
+    )
+
+    return select(
+        Post,
+        like_count,
+        is_liked,
+    )
+
+
+def load_post_read(
+    session: Session,
+    *,
+    post_id: UUID,
+    current_user_id: UUID,
+) -> PostRead:
+    row = session.execute(
+        post_read_statement(current_user_id).where(Post.id == post_id),
+    ).one_or_none()
+
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found.",
+        )
+
+    post, like_count, is_liked = row
+
+    return build_post_read(
+        post,
+        current_user_id=current_user_id,
+        like_count=like_count,
+        is_liked=is_liked,
+    )
+
+
+def set_post_like_state(
+    session: Session,
+    *,
+    post_id: UUID,
+    user_id: UUID,
+    is_liked: bool,
+) -> PostLikeRead:
+    try:
+        existing_post_id = session.scalar(
+            select(Post.id).where(Post.id == post_id).with_for_update(),
+        )
+
+        if existing_post_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Post not found.",
+            )
+
+        existing_like = session.get(
+            PostLike,
+            (post_id, user_id),
+        )
+
+        if is_liked and existing_like is None:
+            session.add(
+                PostLike(
+                    post_id=post_id,
+                    user_id=user_id,
+                ),
+            )
+
+        elif not is_liked and existing_like is not None:
+            session.delete(existing_like)
+
+        session.flush()
+
+        like_count = (
+            session.scalar(
+                select(func.count())
+                .select_from(PostLike)
+                .where(PostLike.post_id == post_id),
+            )
+            or 0
+        )
+
+        result = PostLikeRead(
+            post_id=post_id,
+            like_count=like_count,
+            is_liked=is_liked,
+        )
+
+        session.commit()
+
+    except Exception:
+        session.rollback()
+        raise
+
+    return result
 
 
 @router.post(
@@ -85,6 +211,8 @@ def create_post(
         result = build_post_read(
             post,
             current_user_id=user_id,
+            like_count=0,
+            is_liked=False,
         )
 
         session.commit()
@@ -110,7 +238,7 @@ def list_posts(
     offset: Annotated[int, Query(ge=0, le=2_147_483_647)] = 0,
 ) -> list[PostRead]:
     statement = (
-        select(Post)
+        post_read_statement(user_id)
         .order_by(
             Post.created_at.desc(),
             Post.id.desc(),
@@ -120,14 +248,16 @@ def list_posts(
     )
 
     try:
-        posts = session.scalars(statement).all()
+        rows = session.execute(statement).all()
 
         result = [
             build_post_read(
                 post,
                 current_user_id=user_id,
+                like_count=like_count,
+                is_liked=is_liked,
             )
-            for post in posts
+            for post, like_count, is_liked in rows
         ]
 
         session.commit()
@@ -158,7 +288,7 @@ def list_post_feed(
     ] = None,
 ) -> PostFeedRead:
     try:
-        statement = select(Post)
+        statement = post_read_statement(user_id)
 
         is_sqlite = session.get_bind().dialect.name == "sqlite"
 
@@ -222,15 +352,15 @@ def list_post_feed(
             Post.id.desc(),
         ).limit(limit + 1)
 
-        posts = session.scalars(statement).all()
+        rows = session.execute(statement).all()
 
-        has_next_page = len(posts) > limit
-        page_posts = posts[:limit]
+        has_next_page = len(rows) > limit
+        page_rows = rows[:limit]
 
         next_cursor = None
 
         if has_next_page:
-            last_post = page_posts[-1]
+            last_post = page_rows[-1][0]
 
             next_cursor = encode_post_feed_cursor(
                 created_at=last_post.created_at,
@@ -243,8 +373,10 @@ def list_post_feed(
                 build_post_read(
                     post,
                     current_user_id=user_id,
+                    like_count=like_count,
+                    is_liked=is_liked,
                 )
-                for post in page_posts
+                for post, like_count, is_liked in page_rows
             ],
             next_cursor=next_cursor,
         )
@@ -272,16 +404,9 @@ def get_post(
     session: DbSession,
 ) -> PostRead:
     try:
-        post = session.get(Post, post_id)
-
-        if post is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Post not found.",
-            )
-
-        result = build_post_read(
-            post,
+        result = load_post_read(
+            session,
+            post_id=post_id,
             current_user_id=user_id,
         )
 
@@ -338,8 +463,9 @@ def update_post(
                 detail="Post not found.",
             )
 
-        result = build_post_read(
-            post,
+        result = load_post_read(
+            session,
+            post_id=post_id,
             current_user_id=user_id,
         )
 
@@ -398,4 +524,50 @@ def delete_post(
 
     return Response(
         status_code=status.HTTP_204_NO_CONTENT,
+    )
+
+
+@router.put(
+    "/{post_id}/like",
+    response_model=PostLikeRead,
+    dependencies=[Depends(require_csrf)],
+    responses={
+        401: {"description": "認証が必要です。"},
+        403: {"description": "CSRF検証に失敗しました。"},
+        404: {"description": "投稿が見つかりません。"},
+    },
+)
+def like_post(
+    post_id: UUID,
+    user_id: CurrentUserId,
+    session: DbSession,
+) -> PostLikeRead:
+    return set_post_like_state(
+        session,
+        post_id=post_id,
+        user_id=user_id,
+        is_liked=True,
+    )
+
+
+@router.delete(
+    "/{post_id}/like",
+    response_model=PostLikeRead,
+    dependencies=[Depends(require_csrf)],
+    responses={
+        401: {"description": "認証が必要です。"},
+        403: {"description": "CSRF検証に失敗しました。"},
+        404: {"description": "投稿が見つかりません。"},
+    },
+)
+def unlike_post(
+    post_id: UUID,
+    user_id: CurrentUserId,
+    session: DbSession,
+) -> PostLikeRead:
+    return set_post_like_state(
+        session,
+        post_id=post_id,
+        user_id=user_id,
+        is_liked=False,
     )
