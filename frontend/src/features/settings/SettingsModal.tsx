@@ -74,28 +74,45 @@ const SELECT_CONFIGS = {
   },
 } as const;
 
-export function SettingsModal({
+export function SettingsModal(props: SettingsModalProps) {
+  if (!props.modalType) return null;
+
+  return (
+    <SettingsModalContent
+      key={props.modalType}
+      {...props}
+    />
+  );
+}
+
+function SettingsModalContent({
   modalType,
   settings,
   onUpdate,
   onDeleteAccount,
   onClose,
 }: SettingsModalProps) {
-  const [inputs, setInputs] = useState(['', '', '']);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    setError('');
+  const [inputs, setInputs] = useState<string[]>(() => {
     if (modalType === 'profile') {
-      setInputs([settings.data.name, settings.data.bio || '', '']);
-    } else if (modalType === 'username') {
-      setInputs([settings.data.username.replace(/^@/, ''), '', '']);
-    } else if (modalType === 'email') {
-      setInputs([settings.data.email, '', '']);
-    } else {
-      setInputs(['', '', '']);
+      return [settings.data.name, settings.data.bio || '', ''];
     }
-  }, [modalType, settings]);
+
+    if (modalType === 'username') {
+      return [
+        settings.data.username.replace(/^@/, ''),
+        '',
+        '',
+      ];
+    }
+
+    if (modalType === 'email') {
+      return [settings.data.email, '', ''];
+    }
+
+    return ['', '', ''];
+  });
+
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!modalType) return;

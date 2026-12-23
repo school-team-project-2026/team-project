@@ -1351,3 +1351,199 @@ npm run lint
 ```powershell
 npm run build
 ```
+
+## Beta環境（Docker Compose）
+
+### 概要
+
+Beta公開に向けたローカル結合環境として、Frontend・Backend・PostgreSQL・CaddyをDocker Composeで管理する。
+
+通常の開発環境とはデータベースおよび環境変数を分離し、公開環境に近い構成で動作確認を行うことを目的とする。
+
+### 構成
+
+| サービス | 役割 |
+|---|---|
+| Caddy | リバースプロキシ・公開経路の制御 |
+| Frontend | Next.jsのProduction実行環境 |
+| Backend | FastAPI・AI推薦処理 |
+| PostgreSQL | ユーザー・趣味・推薦履歴・SNSデータの永続化 |
+| migrate | 起動時のAlembic Migration適用 |
+
+ブラウザからのアクセスはCaddyに集約し、Frontend・Backend・PostgreSQLのポートはホストへ直接公開しない。
+
+ローカル環境のアクセス先は `http://localhost:8080` とする。
+
+### 初回セットアップ
+
+プロジェクトルートで以下を実行する。
+
+```powershell
+if (-not (Test-Path .env.beta.local)) {
+    Copy-Item .env.beta.example .env.beta.local
+}
+```
+
+`.env.beta.local` にデータベースのパスワード、Google OAuthの認証情報、利用するAIサービスのAPIキーを設定する。
+
+実際の認証情報をGitへコミットしないこと。
+
+Google OAuthの承認済みリダイレクトURIには以下を登録する。
+
+```text
+http://localhost:8080/auth/google/callback
+```
+
+ローカル環境ではHTTPを利用するため、`AUTH_COOKIE_SECURE=false` とする。この設定は外部公開環境では使用しない。
+
+### ビルド・起動
+
+PowerShellでComposeの実行条件を設定する。
+
+```powershell
+$composeArgs = @(
+    "-p", "hobbix-beta-local",
+    "-f", "compose.beta.yaml",
+    "--env-file", ".env.beta.local"
+)
+```
+
+```powershell
+& {
+    docker compose @composeArgs config --quiet
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compose configuration validation failed."
+    }
+
+    docker compose @composeArgs pull db
+    if ($LASTEXITCODE -ne 0) {
+        throw "PostgreSQL image pull failed."
+    }
+
+    docker compose @composeArgs build backend frontend caddy
+    if ($LASTEXITCODE -ne 0) {
+        throw "Docker image build failed."
+    }
+
+    docker compose @composeArgs up -d --no-build
+    if ($LASTEXITCODE -ne 0) {
+        throw "Beta environment startup failed."
+    }
+
+    docker compose @composeArgs ps -a
+}
+```
+
+PostgreSQLの起動後にMigrationが実行され、成功後にBackendが起動する。
+
+migrateコンテナは正常終了時に `Exited (0)` となる。
+
+### 推薦候補データの初期化
+
+新規データベースの構築後、以下を実行する。
+
+```powershell
+docker compose @composeArgs exec -T backend `
+    python -m scripts.seed_candidates
+```
+
+初期データとして8分野・24件の推薦候補を登録する。
+
+Seedを再実行した場合、既存候補の重複登録を防止し、必要に応じてinteraction_modesを更新する。
+
+既存候補の説明文や特徴タグの一括更新、不要な候補の削除は行わない。
+
+### 動作確認
+
+```powershell
+curl.exe -i http://localhost:8080/api/health
+
+docker compose @composeArgs exec -T backend alembic current
+docker compose @composeArgs exec -T backend alembic heads
+docker compose @composeArgs exec -T backend alembic check
+```
+
+以下を確認する。
+
+- ヘルスチェックがHTTP 200を返すこと
+- MigrationのCurrentとHeadが一致すること
+- 未適用のスキーマ変更が存在しないこと
+- Google認証が正常に動作すること
+- AI推薦および推薦履歴の保存・取得が動作すること
+- SNSの主要機能が動作すること
+- 未認証状態では認証必須APIにアクセスできないこと
+- 開発用画面およびAPIドキュメントにアクセスできないこと
+
+### 停止・再開
+
+停止する場合：
+
+```powershell
+docker compose @composeArgs stop
+```
+
+再開する場合：
+
+```powershell
+docker compose @composeArgs up -d --no-build
+```
+
+PostgreSQLのデータおよびEmbeddingモデルのキャッシュは名前付きVolumeに保存する。
+
+通常の停止・再起動では保存済みデータを維持する。
+
+`docker compose down -v` はVolumeを削除するため、通常の運用では使用しないこと。
+
+### リソース管理
+
+BackendではCPU版PyTorchを使用し、UvicornのWorker数を1に設定する。
+
+Embeddingモデルにはmultilingual-e5-smallを使用し、ダウンロードしたモデルをVolumeへ保存する。
+
+メモリ使用状況は以下で確認する。
+
+```powershell
+docker compose @composeArgs stats --no-stream
+
+docker compose @composeArgs exec -T backend `
+    cat /sys/fs/cgroup/memory.peak
+```
+
+ローカルでの検証ではBackendのメモリ使用量のピークは約1.20〜1.32GiBだった。
+
+この測定結果は複数ユーザーの同時利用時に必要となる容量を保証するものではなく、クラウド配備前に追加検証を実施する。
+
+### セキュリティ対策
+
+- CaddyによるBackend APIの公開経路の制限
+- 開発用画面およびAPIドキュメントの公開制限
+- PostgreSQLの外部ポート非公開
+- Backend・Frontendの非rootユーザーによる実行
+- ビルドツールと実行環境の分離
+- CPU版PyTorchの採用
+- 依存関係のLockファイルによる管理
+- Caddyの依存関係およびPostgreSQLイメージの固定
+- Docker Scoutによるコンテナイメージの脆弱性検査
+
+2026年12月24日時点の検証では、Backend・FrontendのPerl関連、PostgreSQLイメージのgosu、Caddyのgo-joseに関する脆弱性の指摘が残っている。
+
+Perlについては対象モジュールが実行環境内で検出されないこと、gosuについては新旧イメージのバイナリが一致することを確認した。
+
+Transformersについては5.25.0への更新を実施した。
+
+残存する指摘については、修正版の提供状況および実際の影響範囲を外部公開前に再評価する。
+
+### 外部公開前の確認事項
+
+本構成はローカル結合環境であり、そのままインターネットへ公開することを想定していない。
+
+外部公開前には以下を実施する。
+
+- HTTPSおよびSecure Cookieの設定
+- Google OAuthの公開環境向け設定
+- シークレットの管理
+- 残存脆弱性の評価
+- データベースのバックアップ・復元手順の整備
+- 複数ユーザーによる負荷検証
+- ログおよび障害発生時の確認手順の整備
+- 招待制によるアクセス範囲の管理

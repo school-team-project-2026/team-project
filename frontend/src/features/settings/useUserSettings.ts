@@ -33,9 +33,15 @@ const initialDbData: UserSettingsData = {
   },
 };
 
-// TODO: 将来的にバックエンドAPI（PUT /api/users/me/settings 等）へ置き換える
-async function saveSettingsToDatabase(_data: UserSettingsData): Promise<void> {
+// TODO: 将来的にバックエンドAPIへ置き換える
+async function saveSettingsToDatabase(
+  _data: UserSettingsData
+): Promise<void> {
+  // 仮実装のため、現在は保存データを使用しない
+  void _data;
+
   await new Promise((resolve) => setTimeout(resolve, 400));
+
   // 失敗テストをする場合は下のコメントを外す
   // throw new Error('データベースへの保存に失敗しました');
 }

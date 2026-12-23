@@ -1,7 +1,6 @@
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { Header } from "@/components/header/header";
 import type { ReactNode } from "react"
-import AuthGuard from "@/features/auth/AuthGuard";
 
 type LayoutProps = {
     children: ReactNode;
