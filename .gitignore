@@ -40,3 +40,7 @@ docker-data/
 
 # Benchmarks
 backend/benchmarks/llm_provider/results/fake-model.jsonl
+
+# Beta environment
+!.env.beta.example
+.env.beta.local
