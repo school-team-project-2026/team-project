@@ -6,6 +6,7 @@ import type {
     Post,
     PostContextType,
     PostUpdate,
+    PostRecommendationShareCreate,
 } from "./types";
 
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -24,6 +25,7 @@ import {
     deletePost,
     updatePost,
     setPostLike,
+    createRecommendationShare,
 } from "./api";
 
 import {
@@ -172,7 +174,7 @@ function PostProviderContent({
         );
     };
 
-    // 投稿を検索
+    // 投稿の検索
     const findPost = (
         id: string
     ): Post | undefined => {
@@ -496,7 +498,38 @@ function PostProviderContent({
             }
         };
 
-    // 投稿作成
+    // 投稿一覧への追加処理を共通化
+    const prependPost = (newPost: Post) => {
+        setPosts((prev) => [
+            newPost,
+            ...prev.filter(
+                (post) => post.id !== newPost.id
+            ),
+        ]);
+
+        setFilteredFeed((prev) => {
+            if (
+                !prev ||
+                prev.hobbyLabel !==
+                    newPost.hobby_label
+            ) {
+                return prev;
+            }
+
+            return {
+                ...prev,
+                posts: [
+                    newPost,
+                    ...prev.posts.filter(
+                        (post) =>
+                            post.id !== newPost.id
+                    ),
+                ],
+            };
+        });
+    };
+
+    // 通常の投稿作成
     const addPost = async (
         hobby: string,
         content: string
@@ -531,33 +564,67 @@ function PostProviderContent({
 
             if (!isMounted.current) return;
 
-            setPosts((prev) => [
-                newPost,
-                ...prev.filter(
-                    (post) => post.id !== newPost.id
-                ),
-            ]);
+            prependPost(newPost);
+        } finally {
+            requestLock.current = false;
 
-            setFilteredFeed((prev) => {
-                if (
-                    !prev ||
-                    prev.hobbyLabel !==
-                        newPost.hobby_label
-                ) {
-                    return prev;
-                }
+            if (isMounted.current) {
+                setIsCreating(false);
+            }
+        }
+    };
 
-                return {
-                    ...prev,
-                    posts: [
-                        newPost,
-                        ...prev.posts.filter(
-                            (post) =>
-                                post.id !== newPost.id
-                        ),
-                    ],
-                };
-            });
+    // 推薦結果のSNS共有
+    const shareRecommendation = async (
+        data: PostRecommendationShareCreate
+    ): Promise<void> => {
+        if (!canStartRequest()) {
+            throw new Error(
+                "現在、推薦結果を共有できません。"
+            );
+        }
+
+        const trimmedContent =
+            data.content.trim();
+
+        const validationError =
+            validatePostContent(trimmedContent);
+
+        if (validationError) {
+            throw new Error(validationError);
+        }
+
+        if (!data.history_id.trim()) {
+            throw new Error(
+                "推薦履歴が見つかりません。"
+            );
+        }
+
+        if (
+            !Number.isInteger(data.candidate_id) ||
+            data.candidate_id < 1 ||
+            data.candidate_id > 2147483647
+        ) {
+            throw new Error(
+                "推薦候補が正しくありません。"
+            );
+        }
+
+        requestLock.current = true;
+
+        setIsCreating(true);
+
+        try {
+            const newPost =
+                await createRecommendationShare({
+                    history_id: data.history_id.trim(),
+                    candidate_id: data.candidate_id,
+                    content: trimmedContent,
+                });
+
+            if (!isMounted.current) return;
+
+            prependPost(newPost);
         } finally {
             requestLock.current = false;
 
@@ -835,6 +902,7 @@ function PostProviderContent({
                 hasMore,
                 error,
                 addPost,
+                shareRecommendation,
                 removePost,
                 editPost,
                 loadMorePosts,

@@ -5,6 +5,7 @@ import type {
     PostLikeResponse,
     PostFeedRequest,
     PostFeedResponse,
+    PostRecommendationShareCreate,
 } from "./types";
 
 const API_BASE_URL =
@@ -166,6 +167,53 @@ export async function getPostFeed({
     );
 
     handlePostApiError(response);
+
+    return await response.json();
+}
+
+// 推薦結果のSNS共有
+export async function createRecommendationShare(
+    data: PostRecommendationShareCreate
+): Promise<PostResponse> {
+    let response: Response;
+
+    try {
+        response = await fetch(
+            `${POSTS_URL}/recommendation-shares`,
+            {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Hobbix-CSRF": "1",
+                },
+                body: JSON.stringify({
+                    history_id: data.history_id,
+                    candidate_id: data.candidate_id,
+                    content: data.content,
+                }),
+            }
+        );
+    } catch {
+        throw new Error(
+            "サーバーとの通信に失敗しました。"
+        );
+    }
+
+    switch (response.status) {
+        case 404:
+            throw new Error(
+                "共有する推薦結果が見つかりません。"
+            );
+
+        case 409:
+            throw new Error(
+                "この推薦結果は共有できません。"
+            );
+
+        default:
+            handlePostApiError(response);
+    }
 
     return await response.json();
 }
