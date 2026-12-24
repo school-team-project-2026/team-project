@@ -3,6 +3,8 @@ import type {
     PostCreate,
     PostUpdate,
     PostLikeResponse,
+    PostFeedRequest,
+    PostFeedResponse,
 } from "./types";
 
 const API_BASE_URL =
@@ -129,6 +131,37 @@ export async function setPostLike(
             headers: {
                 "X-Hobbix-CSRF": "1",
             },
+        }
+    );
+
+    handlePostApiError(response);
+
+    return await response.json();
+}
+
+export async function getPostFeed({
+    limit = 20,
+    cursor,
+    hobby_label,
+}: PostFeedRequest = {}): Promise<PostFeedResponse> {
+    const params = new URLSearchParams({
+        limit: String(limit),
+    });
+
+    if (cursor) {
+        params.set("cursor", cursor);
+    }
+
+    if (hobby_label?.trim()) {
+        params.set("hobby_label", hobby_label.trim());
+    }
+
+    const response = await fetch(
+        `${POSTS_URL}/feed?${params.toString()}`,
+        {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
         }
     );
 

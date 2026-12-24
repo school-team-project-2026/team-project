@@ -18,6 +18,21 @@ export type PostContextType = {
     editPost: (id: string, data: PostUpdate) => Promise<void>;
     loadMorePosts: () => Promise<void>;
     toggleLike: (id: string) => Promise<void>;
+    feedPosts: Post[];
+    feedHobby: string | null;
+    feedHasMore: boolean;
+    isFiltering: boolean;
+    filterError: string;
+
+    loadMoreFeedPosts: () =>Promise<void>;
+
+    setFeedHobby: (
+        hobbyLabel: string | null
+    ) => Promise<void>;
+
+    isRefreshing: boolean;
+    refreshError: string;
+    refreshPosts: (scope?: "global" | "feed") => Promise<void>; 
 };
 
 export type SortOption = "newest" | "likes";
@@ -47,4 +62,21 @@ export type PostLikeResponse = {
     post_id: string;
     like_count: number;
     is_liked: boolean;
+};
+
+export type PostFeedRequest = {
+    limit?: number;
+    cursor?: string | null;
+    hobby_label?: string;
+};
+
+export type PostFeedResponse = {
+    items: PostResponse[];
+    next_cursor: string | null;
+};
+
+export type FilteredFeed = {
+    hobbyLabel: string;
+    posts: Post[];
+    nextCursor: string | null;
 };

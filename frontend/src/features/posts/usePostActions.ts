@@ -4,27 +4,51 @@ import { useState } from "react";
 import { usePosts } from "./PostProvider";
 import type { PostUpdate } from "./types";
 
-export function usePostActions() {
-    const [deleteError, setDeleteError] = useState("");
-    const [loadMoreError, setLoadMoreError] = useState("");
+export function usePostActions(
+    scope: "global" | "feed" = "global"
+) {
+    const [deleteError, setDeleteError] =
+        useState("");
+
+    const [loadMoreError, setLoadMoreError] =
+        useState("");
 
     const [editingPostId, setEditingPostId] =
         useState<string | null>(null);
 
     const {
-        posts,
+        posts: allPosts,
+        feedPosts,
         isLoading,
         isCreating,
         isDeleting,
         isUpdating,
         isLoadingMore,
         isLiking,
-        hasMore,
+        isFiltering,
+        isRefreshing,
+        refreshError,
+        hasMore: allHasMore,
+        feedHasMore,
         error,
         removePost,
         editPost,
-        loadMorePosts,
+        loadMorePosts: loadMoreAllPosts,
+        loadMoreFeedPosts,
+        refreshPosts,
     } = usePosts();
+
+    // 使用する投稿一覧の切り替え
+    const posts =
+        scope === "feed" ? feedPosts : allPosts;
+
+    const hasMore =
+        scope === "feed" ? feedHasMore : allHasMore;
+
+    const loadMorePosts =
+        scope === "feed"
+            ? loadMoreFeedPosts
+            : loadMoreAllPosts;
 
     // 編集対象の投稿
     const editingPost = posts.find(
@@ -38,13 +62,19 @@ export function usePostActions() {
         isDeleting ||
         isUpdating ||
         isLoadingMore ||
-        isLiking;
+        isLiking ||
+        isFiltering ||
+        isRefreshing;
 
-    // 投稿操作が制限されているか
+    // 投稿操作の制限
     const isActionDisabled =
         isBusy ||
         !!editingPost ||
         !!error;
+
+    // 再取得操作の制限
+    const isRefreshDisabled =
+        isBusy || !!editingPost;
 
     // 投稿削除
     const handleDelete = async (
@@ -141,10 +171,28 @@ export function usePostActions() {
         }
     };
 
+    // 追加取得エラーのリセット
+    const clearLoadMoreError = () => {
+        setLoadMoreError("");
+    };
+
+    // 最新投稿の再取得
+    const handleRefresh = async (): Promise<void> => {
+        if (isRefreshDisabled) return;
+
+        setLoadMoreError("");
+        setDeleteError("");
+
+        await refreshPosts(scope);
+    };
+
     return {
         editingPost,
         isBusy,
         isActionDisabled,
+        isRefreshDisabled,
+        isRefreshing,
+        refreshError,
         deleteError,
         loadMoreError,
         handleDelete,
@@ -152,5 +200,7 @@ export function usePostActions() {
         handleSaveEdit,
         handleCancelEdit,
         handleLoadMore,
+        clearLoadMoreError,
+        handleRefresh,
     };
 }
