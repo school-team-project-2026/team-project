@@ -55,7 +55,11 @@ export default function AbstractionResultPage() {
 
     return (
         <div className="mx-auto mt-8 max-w-3xl">
-            <AnalysisResult result={data.result} />
+            <AnalysisResult 
+                key={data.historyId}
+                result={data.result}
+                historyId={data.historyId} 
+            />
 
             <button
                 onClick={() => router.push("/abstraction")}

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+
 import {
     BiHeart,
     BiSolidHeart,
@@ -10,7 +11,6 @@ import {
 
 import type { Post } from "@/features/posts/types";
 
-// 親コンポーネントから受け取るデータ型指定
 type PostCardProps = {
     post: Post;
     isLiked?: boolean;
@@ -28,11 +28,14 @@ function PostCard({
     onEdit,
     disabled = false,
 }: PostCardProps) {
+    const sharedRecommendation =
+        post.shared_recommendation;
+
     return (
         <article className="w-full rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
 
             {/* 趣味カテゴリ */}
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-600">
                     #{post.hobby_label}
                 </span>
@@ -68,10 +71,31 @@ function PostCard({
                 </div>
             </div>
 
-            {/* 投稿文章 */}
+            {/* 投稿本文 */}
             <p className="mb-4 whitespace-pre-wrap break-words text-gray-700">
                 {post.content}
             </p>
+
+            {/* 推薦共有情報 */}
+            {sharedRecommendation && (
+                <div className="mb-4 space-y-2 rounded-xl border border-green-200 bg-green-50 p-4">
+                    <div className="flex items-center gap-2 text-green-700">
+                        <BiShare size={18} />
+
+                        <span className="text-xs font-medium">
+                            推薦結果の共有
+                        </span>
+                    </div>
+
+                    <h3 className="break-words text-lg font-bold text-green-900">
+                        {sharedRecommendation.name}
+                    </h3>
+
+                    <p className="break-words text-sm text-green-700">
+                        {sharedRecommendation.domain}
+                    </p>
+                </div>
+            )}
 
             {/* 投稿画像 */}
             {post.imageUrl && (
@@ -98,7 +122,11 @@ function PostCard({
                             ? "text-red-500"
                             : "text-gray-500"
                     }`}
-                    aria-label={isLiked ? "いいねを解除" : "いいね"}
+                    aria-label={
+                        isLiked
+                            ? "いいねを解除"
+                            : "いいね"
+                    }
                 >
                     {isLiked ? (
                         <BiSolidHeart size={20} />

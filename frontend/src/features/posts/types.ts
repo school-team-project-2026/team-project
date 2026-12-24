@@ -32,7 +32,11 @@ export type PostContextType = {
 
     isRefreshing: boolean;
     refreshError: string;
-    refreshPosts: (scope?: "global" | "feed") => Promise<void>; 
+    refreshPosts: (scope?: "global" | "feed") => Promise<void>;
+    
+    shareRecommendation: (
+        data: PostRecommendationShareCreate
+    ) => Promise<void>;
 };
 
 export type SortOption = "newest" | "likes";
@@ -46,6 +50,7 @@ export type PostResponse = {
     is_mine: boolean;
     like_count: number;
     is_liked: boolean;
+    shared_recommendation: SharedRecommendation | null;
 };
 
 export type PostCreate = {
@@ -79,4 +84,18 @@ export type FilteredFeed = {
     hobbyLabel: string;
     posts: Post[];
     nextCursor: string | null;
+};
+
+// 推薦結果の共有リクエスト
+export type PostRecommendationShareCreate = {
+    history_id: string;
+    candidate_id: number;
+    content: string;
+};
+
+// 投稿に含まれる推薦情報
+export type SharedRecommendation = {
+    candidate_id: number;
+    name: string;
+    domain: string;
 };
