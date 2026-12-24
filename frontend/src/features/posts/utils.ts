@@ -1,12 +1,5 @@
 import type { Post, SortOption } from "./types";
 
-export function getLikeCount(
-    post: Post,
-    likedPostIds: string[]
-): number {
-    return post.likes + (likedPostIds.includes(post.id) ? 1 : 0);
-}
-
 export function getHobbies(posts: Post[]): string[] {
     return [...new Set(
         posts.map((post) => post.hobby_label).filter(Boolean)
@@ -19,7 +12,7 @@ export function sortPosts(
 ): Post[] {
     return [...posts].sort((a, b) => {
         if (sortBy === "likes") {
-            return b.likes - a.likes;
+            return b.like_count - a.like_count;
         }
 
         const timeA = new Date(a.created_at).getTime();

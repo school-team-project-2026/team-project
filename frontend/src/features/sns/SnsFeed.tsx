@@ -11,8 +11,9 @@ import { usePostActions } from "@/features/posts/usePostActions";
 
 import type { SortOption } from "@/features/posts/types";
 
+import LikeFeedback from "@/features/posts/LikeFeedback";
+
 import {
-    getLikeCount,
     getHobbies,
     sortPosts,
     filterPostsByHobby,
@@ -24,7 +25,6 @@ export default function SnsFeed() {
 
     const {
         posts,
-        likedPostIds,
         isLoading,
         isCreating,
         isUpdating,
@@ -62,10 +62,7 @@ export default function SnsFeed() {
 
     // 投稿の並べ替え
     const sortedPosts = sortPosts(
-        filteredPosts.map((post) => ({
-            ...post,
-            likes: getLikeCount(post, likedPostIds),
-        })),
+        filteredPosts,
         sortBy
     );
 
@@ -134,6 +131,8 @@ export default function SnsFeed() {
                 ))}
             </div>
 
+            <LikeFeedback />
+
             {/* 削除エラー */}
             {deleteError && (
                 <div
@@ -178,7 +177,6 @@ export default function SnsFeed() {
             ) : (
                 <SnsTimeline
                     posts={sortedPosts}
-                    likedPostIds={likedPostIds}
                     onLike={toggleLike}
                     onDelete={handleDelete}
                     onEdit={handleEdit}

@@ -22,6 +22,7 @@ import {
     createPost,
     deletePost,
     updatePost,
+    setPostLike,
 } from "./api";
 
 import {
@@ -42,7 +43,9 @@ function PostProviderContent({
     isAuthenticated: boolean;
 }) {
     const [posts, setPosts] = useState<Post[]>([]);
-    const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
+
+    const [isLiking, setIsLiking] = useState(false);
+    const [likeError, setLikeError] = useState("");
 
     const [isLoading, setIsLoading] = useState(isAuthenticated);
     const [isCreating, setIsCreating] = useState(false);
@@ -94,12 +97,7 @@ function PostProviderContent({
 
                 if (cancelled) return;
 
-                setPosts(
-                    data.map((post) => ({
-                        ...post,
-                        likes: 0,
-                    }))
-                );
+                setPosts(data);
 
                 setOffset(data.length);
 
@@ -152,19 +150,14 @@ function PostProviderContent({
                     prev.map((post) => post.id)
                 );
 
-                const newPosts: Post[] = data
-                    .filter((post) => {
+                const newPosts: Post[] = data.filter((post) => {
                         if (existingIds.has(post.id)) {
                             return false;
                         }
 
                         existingIds.add(post.id);
                         return true;
-                    })
-                    .map((post) => ({
-                        ...post,
-                        likes: 0,
-                    }));
+                    });
 
                 return [...prev, ...newPosts];
             });
@@ -215,10 +208,7 @@ function PostProviderContent({
 
             if (!isMounted.current) return;
 
-            const newPost: Post = {
-                ...data,
-                likes: 0,
-            };
+            const newPost: Post = data;
 
             setPosts((prev) => [newPost, ...prev]);
 
@@ -265,10 +255,6 @@ function PostProviderContent({
 
             setPosts((prev) =>
                 prev.filter((post) => post.id !== id)
-            );
-
-            setLikedPostIds((prev) =>
-                prev.filter((postId) => postId !== id)
             );
 
             // 投稿削除による取得位置の調整
@@ -360,7 +346,11 @@ function PostProviderContent({
             setPosts((prev) =>
                 prev.map((post) =>
                     post.id === id
-                        ? { ...post, ...updatedPost }
+                        ? {
+                            ...post,
+                            ...updatedPost,
+                            likes: updatedPost.like_count,
+                        }
                         : post
                 )
             );
@@ -374,25 +364,64 @@ function PostProviderContent({
     };
 
     // いいねの切り替え
-    const toggleLike = (id: string) => {
-        if (!isAuthenticated) return;
+    const toggleLike = async (
+        id: string
+    ): Promise<void> => {
+        if (!canStartRequest()) return;
 
-        if (!posts.some((post) => post.id === id)) {
-            return;
-        }
-
-        setLikedPostIds((prev) =>
-            prev.includes(id)
-                ? prev.filter((postId) => postId !== id)
-                : [...prev, id]
+        const targetPost = posts.find(
+            (post) => post.id === id
         );
+
+        if (!targetPost) return;
+
+        requestLock.current = true;
+        setIsLiking(true);
+        setLikeError("");
+
+        try {
+            const result = await setPostLike(
+                id,
+                !targetPost.is_liked
+            );
+
+            if (!isMounted.current) return;
+
+            setPosts((prev) =>
+                prev.map((post) =>
+                    post.id === id
+                        ? {
+                            ...post,
+                            like_count: result.like_count,
+                            is_liked: result.is_liked,
+                            likes: result.like_count,
+                        }
+                        : post
+                )
+            );
+        } catch (err) {
+            if (!isMounted.current) return;
+
+            setLikeError(
+                err instanceof Error
+                    ? err.message
+                    : "いいねの処理に失敗しました。"
+            );
+        } finally {
+            requestLock.current = false;
+
+            if (isMounted.current) {
+                setIsLiking(false);
+            }
+        }
     };
 
     return (
         <PostContext.Provider
             value={{
                 posts,
-                likedPostIds,
+                isLiking,
+                likeError,
                 isLoading,
                 isCreating,
                 isDeleting,
