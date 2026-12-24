@@ -16,9 +16,10 @@ import { usePostActions } from "@/features/posts/usePostActions";
 import PostEditForm from "@/features/posts/PostEditForm";
 
 import {
-    getLikeCount,
     getHobbies,
 } from "@/features/posts/utils";
+
+import LikeFeedback from "@/features/posts/LikeFeedback";
 
 import AuthGuard from "@/features/auth/AuthGuard";
 
@@ -41,7 +42,6 @@ function SearchScreen({
 }) {
     const {
         posts,
-        likedPostIds,
         isLoading,
         isUpdating,
         isLoadingMore,
@@ -67,14 +67,6 @@ function SearchScreen({
         return ["すべて", ...getHobbies(posts)];
     }, [posts]);
 
-    // 検索対象の投稿データ
-    const searchablePosts = useMemo(() => {
-        return posts.map((post) => ({
-            ...post,
-            likes: getLikeCount(post, likedPostIds),
-        }));
-    }, [posts, likedPostIds]);
-
     // 検索機能
     const {
         query,
@@ -91,7 +83,7 @@ function SearchScreen({
         clearHistory,
         resetFilters,
         hasActiveFilters,
-    } = usePostSearch(searchablePosts, initialQuery);
+    } = usePostSearch(posts, initialQuery);
 
     return (
         <AuthGuard>
@@ -132,6 +124,8 @@ function SearchScreen({
                                     onCancel={handleCancelEdit}
                                 />
                             )}
+
+                            <LikeFeedback />
 
                             {/* 削除エラー */}
                             {deleteError && (
@@ -194,11 +188,7 @@ function SearchScreen({
                                                 <PostCard
                                                     key={post.id}
                                                     post={post}
-                                                    isLiked={
-                                                        likedPostIds.includes(
-                                                            post.id
-                                                        )
-                                                    }
+                                                    isLiked={post.is_liked}
                                                     onLike={toggleLike}
                                                     onDelete={handleDelete}
                                                     onEdit={handleEdit}

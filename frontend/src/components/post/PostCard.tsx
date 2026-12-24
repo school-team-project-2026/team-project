@@ -22,7 +22,7 @@ type PostCardProps = {
 
 function PostCard({
     post,
-    isLiked = false,
+    isLiked = post.is_liked,
     onLike,
     onDelete,
     onEdit,
@@ -91,13 +91,14 @@ function PostCard({
                 <button
                     type="button"
                     onClick={() => onLike?.(post.id)}
+                    disabled={disabled || !onLike}
                     aria-pressed={isLiked}
-                    className={`flex items-center gap-2 hover:text-red-500 ${
+                    className={`flex items-center gap-2 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50 ${
                         isLiked
                             ? "text-red-500"
                             : "text-gray-500"
                     }`}
-                    aria-label="いいね"
+                    aria-label={isLiked ? "いいねを解除" : "いいね"}
                 >
                     {isLiked ? (
                         <BiSolidHeart size={20} />
@@ -106,7 +107,7 @@ function PostCard({
                     )}
 
                     <span className="text-sm">
-                        {post.likes}
+                        {post.like_count}
                     </span>
                 </button>
 

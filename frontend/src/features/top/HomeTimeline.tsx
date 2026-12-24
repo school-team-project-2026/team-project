@@ -1,31 +1,34 @@
 "use client";
 
-import PostCard from "@/components/post/PostCard"; 
+import PostCard from "@/components/post/PostCard";
 import { usePosts } from "@/features/posts/PostProvider";
-import { getLikeCount, sortPosts } from "@/features/posts/utils";
+import { usePostActions } from "@/features/posts/usePostActions";
+import { sortPosts } from "@/features/posts/utils";
+import LikeFeedback from "@/features/posts/LikeFeedback";
 
 export default function HomeTimeline() {
-    const { posts, likedPostIds, toggleLike } = usePosts();
+    const {
+        posts,
+        toggleLike,
+    } = usePosts();
+
+    const { isActionDisabled } = usePostActions();
 
     const sortedPosts = sortPosts(posts, "newest");
 
     return (
         <div className="space-y-4">
-            {sortedPosts.map((post) => {
-                const isLiked = likedPostIds.includes(post.id);
+            <LikeFeedback />
 
-                return (
-                    <PostCard
-                        key={post.id}
-                        post={{
-                            ...post,
-                            likes: getLikeCount(post, likedPostIds),
-                        }}
-                        isLiked={isLiked}
-                        onLike={toggleLike}
-                    />
-                );
-            })}
+            {sortedPosts.map((post) => (
+                <PostCard
+                    key={post.id}
+                    post={post}
+                    isLiked={post.is_liked}
+                    onLike={toggleLike}
+                    disabled={isActionDisabled}
+                />
+            ))}
         </div>
-    )
+    );
 }

@@ -1,11 +1,11 @@
 export type Post = PostResponse & {
-    likes: number;
     imageUrl?: string;
 };
 
 export type PostContextType = {
     posts: Post[];
-    likedPostIds: string[];
+    isLiking: boolean;
+    likeError: string;
     isLoading: boolean;
     isCreating: boolean;
     isDeleting: boolean;
@@ -17,7 +17,7 @@ export type PostContextType = {
     removePost: (id: string) => Promise<void>;
     editPost: (id: string, data: PostUpdate) => Promise<void>;
     loadMorePosts: () => Promise<void>;
-    toggleLike: (id: string) => void;
+    toggleLike: (id: string) => Promise<void>;
 };
 
 export type SortOption = "newest" | "likes";
@@ -29,6 +29,8 @@ export type PostResponse = {
     created_at: string;
     updated_at: string;
     is_mine: boolean;
+    like_count: number;
+    is_liked: boolean;
 };
 
 export type PostCreate = {
@@ -40,3 +42,9 @@ export type PostUpdate = {
     hobby_label?: string;
     content?: string;
 }
+
+export type PostLikeResponse = {
+    post_id: string;
+    like_count: number;
+    is_liked: boolean;
+};

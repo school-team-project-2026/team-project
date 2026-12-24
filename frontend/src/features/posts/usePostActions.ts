@@ -18,6 +18,7 @@ export function usePostActions() {
         isDeleting,
         isUpdating,
         isLoadingMore,
+        isLiking,
         hasMore,
         error,
         removePost,
@@ -36,7 +37,8 @@ export function usePostActions() {
         isCreating ||
         isDeleting ||
         isUpdating ||
-        isLoadingMore;
+        isLoadingMore ||
+        isLiking;
 
     // 投稿操作が制限されているか
     const isActionDisabled =

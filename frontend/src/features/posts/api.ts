@@ -2,6 +2,7 @@ import type {
     PostResponse,
     PostCreate,
     PostUpdate,
+    PostLikeResponse,
 } from "./types";
 
 const API_BASE_URL =
@@ -114,4 +115,24 @@ export async function deletePost(
     );
 
     handlePostApiError(response);
+}
+
+export async function setPostLike(
+    id: string,
+    isLiked: boolean
+): Promise<PostLikeResponse> {
+    const response = await fetch(
+        `${POSTS_URL}/${encodeURIComponent(id)}/like`,
+        {
+            method: isLiked ? "PUT" : "DELETE",
+            credentials: "include",
+            headers: {
+                "X-Hobbix-CSRF": "1",
+            },
+        }
+    );
+
+    handlePostApiError(response);
+
+    return await response.json();
 }
