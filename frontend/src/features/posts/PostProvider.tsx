@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+
 import type {
     Post,
     PostContextType,
@@ -18,7 +19,7 @@ import {
 } from "react";
 
 import {
-    getPosts,
+    getPostFeed,
     createPost,
     deletePost,
     updatePost,
@@ -33,7 +34,55 @@ import {
 
 const POST_PAGE_SIZE = 20;
 
+type FilteredFeed = {
+    hobbyLabel: string;
+    posts: Post[];
+    nextCursor: string | null;
+};
+
 const PostContext = createContext<PostContextType | null>(null);
+
+// 投稿の重複を防ぎながら結合
+function mergePosts(
+    currentPosts: Post[],
+    newPosts: Post[]
+): Post[] {
+    const postMap = new Map<string, Post>();
+
+    for (const post of currentPosts) {
+        postMap.set(post.id, post);
+    }
+
+    for (const post of newPosts) {
+        postMap.set(post.id, {
+            ...postMap.get(post.id),
+            ...post,
+        });
+    }
+
+    return Array.from(postMap.values());
+}
+
+// 取得済み投稿の情報を更新
+function updateKnownPosts(
+    currentPosts: Post[],
+    updatedPosts: Post[]
+): Post[] {
+    const updatedMap = new Map(
+        updatedPosts.map((post) => [
+            post.id,
+            post,
+        ])
+    );
+
+    return currentPosts.map((post) => {
+        const updatedPost = updatedMap.get(post.id);
+
+        return updatedPost
+            ? { ...post, ...updatedPost }
+            : post;
+    });
+}
 
 function PostProviderContent({
     children,
@@ -44,24 +93,65 @@ function PostProviderContent({
 }) {
     const [posts, setPosts] = useState<Post[]>([]);
 
-    const [isLiking, setIsLiking] = useState(false);
-    const [likeError, setLikeError] = useState("");
+    const [filteredFeed, setFilteredFeed] =
+        useState<FilteredFeed | null>(null);
 
-    const [isLoading, setIsLoading] = useState(isAuthenticated);
-    const [isCreating, setIsCreating] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
-    const [isUpdating, setIsUpdating] = useState(false);
+    const [isFiltering, setIsFiltering] =
+        useState(false);
 
-    const [isLoadingMore, setIsLoadingMore] = useState(false);
-    const [hasMore, setHasMore] = useState(false);
-    const [offset, setOffset] = useState(0);
+    const [filterError, setFilterError] =
+        useState("");
+
+    const [isLiking, setIsLiking] =
+        useState(false);
+
+    const [likeError, setLikeError] =
+        useState("");
+
+    const [isLoading, setIsLoading] =
+        useState(isAuthenticated);
+
+    const [isCreating, setIsCreating] =
+        useState(false);
+
+    const [isDeleting, setIsDeleting] =
+        useState(false);
+
+    const [isUpdating, setIsUpdating] =
+        useState(false);
+
+    const [isLoadingMore, setIsLoadingMore] =
+        useState(false);
+
+    const [isRefreshing, setIsRefreshing] =
+        useState(false);
+
+    const [refreshError, setRefreshError] =
+        useState("");
+
+    const [nextCursor, setNextCursor] =
+        useState<string | null>(null);
 
     const [error, setError] = useState("");
 
-    // 通信の重複を防止するロック
+    // 全投稿の追加取得可否
+    const hasMore = nextCursor !== null;
+
+    // SNSフィードの表示対象
+    const feedPosts =
+        filteredFeed?.posts ?? posts;
+
+    const feedHobby =
+        filteredFeed?.hobbyLabel ?? null;
+
+    const feedHasMore = filteredFeed
+        ? filteredFeed.nextCursor !== null
+        : hasMore;
+
+    // 通信の重複防止
     const requestLock = useRef(false);
 
-    // アンマウント後の状態更新を防止
+    // アンマウント後の状態更新防止
     const isMounted = useRef(false);
 
     useEffect(() => {
@@ -82,7 +172,21 @@ function PostProviderContent({
         );
     };
 
-    // 初回の投稿一覧取得
+    // 投稿を検索
+    const findPost = (
+        id: string
+    ): Post | undefined => {
+        return (
+            filteredFeed?.posts.find(
+                (post) => post.id === id
+            ) ??
+            posts.find(
+                (post) => post.id === id
+            )
+        );
+    };
+
+    // 初回投稿一覧取得
     useEffect(() => {
         if (!isAuthenticated) return;
 
@@ -90,21 +194,17 @@ function PostProviderContent({
 
         const loadPosts = async () => {
             try {
-                const data = await getPosts(
-                    POST_PAGE_SIZE,
-                    0
-                );
+                const data = await getPostFeed({
+                    limit: POST_PAGE_SIZE,
+                });
 
                 if (cancelled) return;
 
-                setPosts(data);
-
-                setOffset(data.length);
-
-                setHasMore(
-                    data.length === POST_PAGE_SIZE
+                setPosts(
+                    mergePosts([], data.items)
                 );
 
+                setNextCursor(data.next_cursor);
                 setError("");
             } catch (err) {
                 if (cancelled) return;
@@ -128,45 +228,137 @@ function PostProviderContent({
         };
     }, [isAuthenticated]);
 
-    // 投稿の追加取得
+    // 最新投稿の再取得
+    const refreshPosts = async (
+        scope: "global" | "feed" = "global"
+    ): Promise<void> => {
+        if (!canStartRequest()) return;
+
+        const hobbyLabel =
+            scope === "feed" ? feedHobby : null;
+
+        requestLock.current = true;
+
+        setIsRefreshing(true);
+        setRefreshError("");
+
+        try {
+            const data = await getPostFeed({
+                limit: POST_PAGE_SIZE,
+                ...(hobbyLabel !== null
+                    ? { hobby_label: hobbyLabel }
+                    : {}),
+            });
+
+            if (!isMounted.current) return;
+
+            const refreshedPosts = mergePosts(
+                [],
+                data.items
+            );
+
+            if (hobbyLabel !== null) {
+                // 趣味別フィードの再取得
+                setFilteredFeed({
+                    hobbyLabel,
+                    posts: refreshedPosts,
+                    nextCursor: data.next_cursor,
+                });
+
+                setPosts((prev) =>
+                    updateKnownPosts(
+                        prev,
+                        refreshedPosts
+                    )
+                );
+
+                setFilterError("");
+            } else {
+                // 全投稿の再取得
+                setPosts(refreshedPosts);
+                setNextCursor(data.next_cursor);
+                setError("");
+
+                // 趣味別フィードとの同期
+                setFilteredFeed((prev) => {
+                    if (!prev) return prev;
+
+                    return {
+                        ...prev,
+                        posts: updateKnownPosts(
+                            prev.posts,
+                            refreshedPosts
+                        ).filter(
+                            (post) =>
+                                post.hobby_label ===
+                                prev.hobbyLabel
+                        ),
+                    };
+                });
+
+                if (scope === "feed") {
+                    setFilterError("");
+                }
+            }
+        } catch (err) {
+            if (!isMounted.current) return;
+
+            setRefreshError(
+                err instanceof Error
+                    ? err.message
+                    : "最新投稿の取得に失敗しました。"
+            );
+        } finally {
+            requestLock.current = false;
+
+            if (isMounted.current) {
+                setIsRefreshing(false);
+            }
+        }
+    };
+
+    // 全投稿の追加取得
     const loadMorePosts = async (): Promise<void> => {
-        if (!canStartRequest() || !hasMore) {
+        if (
+            !canStartRequest() ||
+            nextCursor === null
+        ) {
             return;
         }
 
         requestLock.current = true;
+
         setIsLoadingMore(true);
 
         try {
-            const data = await getPosts(
-                POST_PAGE_SIZE,
-                offset
-            );
+            const data = await getPostFeed({
+                limit: POST_PAGE_SIZE,
+                cursor: nextCursor,
+            });
 
             if (!isMounted.current) return;
 
-            setPosts((prev) => {
-                const existingIds = new Set(
-                    prev.map((post) => post.id)
-                );
-
-                const newPosts: Post[] = data.filter((post) => {
-                        if (existingIds.has(post.id)) {
-                            return false;
-                        }
-
-                        existingIds.add(post.id);
-                        return true;
-                    });
-
-                return [...prev, ...newPosts];
-            });
-
-            setOffset((prev) => prev + data.length);
-
-            setHasMore(
-                data.length === POST_PAGE_SIZE
+            setPosts((prev) =>
+                mergePosts(prev, data.items)
             );
+
+            setNextCursor(data.next_cursor);
+
+            setFilteredFeed((prev) => {
+                if (!prev) return prev;
+
+                return {
+                    ...prev,
+                    posts: updateKnownPosts(
+                        prev.posts,
+                        data.items
+                    ).filter(
+                        (post) =>
+                            post.hobby_label ===
+                            prev.hobbyLabel
+                    ),
+                };
+            });
         } finally {
             requestLock.current = false;
 
@@ -176,13 +368,143 @@ function PostProviderContent({
         }
     };
 
+    // 趣味別フィードの切り替え
+    const setFeedHobby = async (
+        hobbyLabel: string | null
+    ): Promise<void> => {
+        if (!canStartRequest()) return;
+
+        const normalizedHobby =
+            hobbyLabel?.trim() || null;
+
+        setFilterError("");
+        setRefreshError("");
+
+        // 絞り込み解除
+        if (normalizedHobby === null) {
+            setFilteredFeed(null);
+            return;
+        }
+
+        // 同じ趣味の場合は再取得しない
+        if (normalizedHobby === feedHobby) {
+            return;
+        }
+
+        const validationError =
+            validateHobbyLabel(normalizedHobby);
+
+        if (validationError) {
+            setFilterError(validationError);
+            return;
+        }
+
+        requestLock.current = true;
+
+        setIsFiltering(true);
+
+        try {
+            const data = await getPostFeed({
+                limit: POST_PAGE_SIZE,
+                hobby_label: normalizedHobby,
+            });
+
+            if (!isMounted.current) return;
+
+            setFilteredFeed({
+                hobbyLabel: normalizedHobby,
+                posts: mergePosts([], data.items),
+                nextCursor: data.next_cursor,
+            });
+
+            setPosts((prev) =>
+                updateKnownPosts(
+                    prev,
+                    data.items
+                )
+            );
+        } catch (err) {
+            if (!isMounted.current) return;
+
+            setFilterError(
+                err instanceof Error
+                    ? err.message
+                    : "趣味別投稿の取得に失敗しました。"
+            );
+        } finally {
+            requestLock.current = false;
+
+            if (isMounted.current) {
+                setIsFiltering(false);
+            }
+        }
+    };
+
+    // SNSフィードの追加取得
+    const loadMoreFeedPosts =
+        async (): Promise<void> => {
+            if (!filteredFeed) {
+                await loadMorePosts();
+                return;
+            }
+
+            if (
+                !canStartRequest() ||
+                filteredFeed.nextCursor === null
+            ) {
+                return;
+            }
+
+            requestLock.current = true;
+
+            setIsLoadingMore(true);
+
+            try {
+                const data = await getPostFeed({
+                    limit: POST_PAGE_SIZE,
+                    cursor: filteredFeed.nextCursor,
+                    hobby_label: filteredFeed.hobbyLabel,
+                });
+
+                if (!isMounted.current) return;
+
+                setFilteredFeed((prev) => {
+                    if (!prev) return prev;
+
+                    return {
+                        ...prev,
+                        posts: mergePosts(
+                            prev.posts,
+                            data.items
+                        ),
+                        nextCursor: data.next_cursor,
+                    };
+                });
+
+                setPosts((prev) =>
+                    updateKnownPosts(
+                        prev,
+                        data.items
+                    )
+                );
+            } finally {
+                requestLock.current = false;
+
+                if (isMounted.current) {
+                    setIsLoadingMore(false);
+                }
+            }
+        };
+
     // 投稿作成
     const addPost = async (
         hobby: string,
         content: string
     ): Promise<void> => {
         if (!canStartRequest()) {
-            throw new Error("現在、投稿できません。");
+            throw new Error(
+                "現在、投稿できません。"
+            );
         }
 
         const trimmedHobby = hobby.trim();
@@ -198,22 +520,44 @@ function PostProviderContent({
         }
 
         requestLock.current = true;
+
         setIsCreating(true);
 
         try {
-            const data = await createPost({
+            const newPost = await createPost({
                 hobby_label: trimmedHobby,
                 content: trimmedContent,
             });
 
             if (!isMounted.current) return;
 
-            const newPost: Post = data;
+            setPosts((prev) => [
+                newPost,
+                ...prev.filter(
+                    (post) => post.id !== newPost.id
+                ),
+            ]);
 
-            setPosts((prev) => [newPost, ...prev]);
+            setFilteredFeed((prev) => {
+                if (
+                    !prev ||
+                    prev.hobbyLabel !==
+                        newPost.hobby_label
+                ) {
+                    return prev;
+                }
 
-            // 新規投稿による取得位置の調整
-            setOffset((prev) => prev + 1);
+                return {
+                    ...prev,
+                    posts: [
+                        newPost,
+                        ...prev.posts.filter(
+                            (post) =>
+                                post.id !== newPost.id
+                        ),
+                    ],
+                };
+            });
         } finally {
             requestLock.current = false;
 
@@ -228,15 +572,17 @@ function PostProviderContent({
         id: string
     ): Promise<void> => {
         if (!canStartRequest()) {
-            throw new Error("現在、投稿を削除できません。");
+            throw new Error(
+                "現在、投稿を削除できません。"
+            );
         }
 
-        const targetPost = posts.find(
-            (post) => post.id === id
-        );
+        const targetPost = findPost(id);
 
         if (!targetPost) {
-            throw new Error("投稿が見つかりません。");
+            throw new Error(
+                "投稿が見つかりません。"
+            );
         }
 
         if (!targetPost.is_mine) {
@@ -246,6 +592,7 @@ function PostProviderContent({
         }
 
         requestLock.current = true;
+
         setIsDeleting(true);
 
         try {
@@ -254,13 +601,21 @@ function PostProviderContent({
             if (!isMounted.current) return;
 
             setPosts((prev) =>
-                prev.filter((post) => post.id !== id)
+                prev.filter(
+                    (post) => post.id !== id
+                )
             );
 
-            // 投稿削除による取得位置の調整
-            setOffset((prev) =>
-                Math.max(0, prev - 1)
-            );
+            setFilteredFeed((prev) => {
+                if (!prev) return prev;
+
+                return {
+                    ...prev,
+                    posts: prev.posts.filter(
+                        (post) => post.id !== id
+                    ),
+                };
+            });
         } finally {
             requestLock.current = false;
 
@@ -276,15 +631,17 @@ function PostProviderContent({
         data: PostUpdate
     ): Promise<void> => {
         if (!canStartRequest()) {
-            throw new Error("現在、投稿を編集できません。");
+            throw new Error(
+                "現在、投稿を編集できません。"
+            );
         }
 
-        const targetPost = posts.find(
-            (post) => post.id === id
-        );
+        const targetPost = findPost(id);
 
         if (!targetPost) {
-            throw new Error("投稿が見つかりません。");
+            throw new Error(
+                "投稿が見つかりません。"
+            );
         }
 
         if (!targetPost.is_mine) {
@@ -297,7 +654,8 @@ function PostProviderContent({
 
         // 趣味ラベルの検証
         if (data.hobby_label !== undefined) {
-            const hobbyLabel = data.hobby_label.trim();
+            const hobbyLabel =
+                data.hobby_label.trim();
 
             const validationError =
                 validateHobbyLabel(hobbyLabel);
@@ -306,7 +664,10 @@ function PostProviderContent({
                 throw new Error(validationError);
             }
 
-            if (hobbyLabel !== targetPost.hobby_label) {
+            if (
+                hobbyLabel !==
+                targetPost.hobby_label
+            ) {
                 updateData.hobby_label = hobbyLabel;
             }
         }
@@ -328,11 +689,16 @@ function PostProviderContent({
         }
 
         // 変更内容の確認
-        if (Object.keys(updateData).length === 0) {
-            throw new Error("変更された内容がありません。");
+        if (
+            Object.keys(updateData).length === 0
+        ) {
+            throw new Error(
+                "変更された内容がありません。"
+            );
         }
 
         requestLock.current = true;
+
         setIsUpdating(true);
 
         try {
@@ -344,16 +710,37 @@ function PostProviderContent({
             if (!isMounted.current) return;
 
             setPosts((prev) =>
-                prev.map((post) =>
-                    post.id === id
-                        ? {
-                            ...post,
-                            ...updatedPost,
-                            likes: updatedPost.like_count,
-                        }
-                        : post
+                updateKnownPosts(
+                    prev,
+                    [updatedPost]
                 )
             );
+
+            setFilteredFeed((prev) => {
+                if (!prev) return prev;
+
+                // 趣味が一致しなくなった場合
+                if (
+                    updatedPost.hobby_label !==
+                    prev.hobbyLabel
+                ) {
+                    return {
+                        ...prev,
+                        posts: prev.posts.filter(
+                            (post) => post.id !== id
+                        ),
+                    };
+                }
+
+                // 趣味が一致する場合
+                return {
+                    ...prev,
+                    posts: mergePosts(
+                        prev.posts,
+                        [updatedPost]
+                    ),
+                };
+            });
         } finally {
             requestLock.current = false;
 
@@ -369,13 +756,12 @@ function PostProviderContent({
     ): Promise<void> => {
         if (!canStartRequest()) return;
 
-        const targetPost = posts.find(
-            (post) => post.id === id
-        );
+        const targetPost = findPost(id);
 
         if (!targetPost) return;
 
         requestLock.current = true;
+
         setIsLiking(true);
         setLikeError("");
 
@@ -387,18 +773,30 @@ function PostProviderContent({
 
             if (!isMounted.current) return;
 
+            const updatedPost: Post = {
+                ...targetPost,
+                like_count: result.like_count,
+                is_liked: result.is_liked,
+            };
+
             setPosts((prev) =>
-                prev.map((post) =>
-                    post.id === id
-                        ? {
-                            ...post,
-                            like_count: result.like_count,
-                            is_liked: result.is_liked,
-                            likes: result.like_count,
-                        }
-                        : post
+                updateKnownPosts(
+                    prev,
+                    [updatedPost]
                 )
             );
+
+            setFilteredFeed((prev) => {
+                if (!prev) return prev;
+
+                return {
+                    ...prev,
+                    posts: updateKnownPosts(
+                        prev.posts,
+                        [updatedPost]
+                    ),
+                };
+            });
         } catch (err) {
             if (!isMounted.current) return;
 
@@ -420,6 +818,11 @@ function PostProviderContent({
         <PostContext.Provider
             value={{
                 posts,
+                feedPosts,
+                feedHobby,
+                feedHasMore,
+                isFiltering,
+                filterError,
                 isLiking,
                 likeError,
                 isLoading,
@@ -427,12 +830,17 @@ function PostProviderContent({
                 isDeleting,
                 isUpdating,
                 isLoadingMore,
+                isRefreshing,
+                refreshError,
                 hasMore,
                 error,
                 addPost,
                 removePost,
                 editPost,
                 loadMorePosts,
+                loadMoreFeedPosts,
+                setFeedHobby,
+                refreshPosts,
                 toggleLike,
             }}
         >
@@ -456,7 +864,9 @@ export function PostProvider({
     return (
         <PostProviderContent
             key={sessionKey}
-            isAuthenticated={!isLoading && user !== null}
+            isAuthenticated={
+                !isLoading && user !== null
+            }
         >
             {children}
         </PostProviderContent>

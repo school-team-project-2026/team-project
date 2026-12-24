@@ -16,28 +16,38 @@ import LikeFeedback from "@/features/posts/LikeFeedback";
 import {
     getHobbies,
     sortPosts,
-    filterPostsByHobby,
 } from "@/features/posts/utils";
 
 export default function SnsFeed() {
-    const [sortBy, setSortBy] = useState<SortOption>("newest");
-    const [selectedHobby, setSelectedHobby] = useState("すべて");
+    const [sortBy, setSortBy] =
+        useState<SortOption>("newest");
+
+    const [hobbyQuery, setHobbyQuery] =
+        useState("");
 
     const {
         posts,
+        feedPosts,
+        feedHobby,
+        feedHasMore,
+        isFiltering,
+        filterError,
         isLoading,
         isCreating,
         isUpdating,
         isLoadingMore,
-        hasMore,
         error,
         addPost,
         toggleLike,
+        setFeedHobby,
     } = usePosts();
 
     const {
         editingPost,
         isActionDisabled,
+        isRefreshDisabled,
+        isRefreshing,
+        refreshError,
         deleteError,
         loadMoreError,
         handleDelete,
@@ -45,26 +55,35 @@ export default function SnsFeed() {
         handleSaveEdit,
         handleCancelEdit,
         handleLoadMore,
-    } = usePostActions();
+        clearLoadMoreError,
+        handleRefresh,
+    } = usePostActions("feed");
 
     // 趣味カテゴリの生成
-    const hobbies = ["すべて", ...getHobbies(posts)];
-
-    const activeHobby = hobbies.includes(selectedHobby)
-        ? selectedHobby
-        : "すべて";
-
-    // 投稿の絞り込み
-    const filteredPosts = filterPostsByHobby(
-        posts,
-        activeHobby
+    const hobbies = Array.from(
+        new Set([
+            ...getHobbies(posts),
+            ...getHobbies(feedPosts),
+            ...(feedHobby ? [feedHobby] : []),
+        ])
     );
 
     // 投稿の並べ替え
     const sortedPosts = sortPosts(
-        filteredPosts,
+        feedPosts,
         sortBy
     );
+
+    // 趣味別フィードの切り替え
+    const handleSelectHobby = async (
+        hobby: string | null
+    ): Promise<void> => {
+        if (isActionDisabled) return;
+
+        clearLoadMoreError();
+
+        await setFeedHobby(hobby);
+    };
 
     return (
         <div className="space-y-6">
@@ -86,42 +105,124 @@ export default function SnsFeed() {
                 />
             )}
 
-            {/* 並べ替え */}
-            <div className="flex gap-2">
-                <button
-                    type="button"
-                    onClick={() => setSortBy("newest")}
-                    className={`rounded-lg px-4 py-2 text-sm ${
-                        sortBy === "newest"
-                            ? "bg-green-700 text-white"
-                            : "bg-gray-100 text-gray-600"
-                    }`}
-                >
-                    新着順
-                </button>
+            {/* 並べ替え・再取得 */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setSortBy("newest")
+                        }
+                        aria-pressed={
+                            sortBy === "newest"
+                        }
+                        className={`rounded-lg px-4 py-2 text-sm ${
+                            sortBy === "newest"
+                                ? "bg-green-700 text-white"
+                                : "bg-gray-100 text-gray-600"
+                        }`}
+                    >
+                        新着順
+                    </button>
 
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setSortBy("likes")
+                        }
+                        aria-pressed={
+                            sortBy === "likes"
+                        }
+                        className={`rounded-lg px-4 py-2 text-sm ${
+                            sortBy === "likes"
+                                ? "bg-green-700 text-white"
+                                : "bg-gray-100 text-gray-600"
+                        }`}
+                    >
+                        人気順
+                    </button>
+                </div>
+
+                {/* 最新投稿の再取得ボタン */}
                 <button
                     type="button"
-                    onClick={() => setSortBy("likes")}
-                    className={`rounded-lg px-4 py-2 text-sm ${
-                        sortBy === "likes"
-                            ? "bg-green-700 text-white"
-                            : "bg-gray-100 text-gray-600"
-                    }`}
+                    onClick={handleRefresh}
+                    disabled={isRefreshDisabled}
+                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    人気順
+                    {isRefreshing
+                        ? "更新中..."
+                        : "最新の投稿を取得"}
                 </button>
             </div>
 
-            {/* 趣味による絞り込み */}
+            {/* 趣味名による絞り込み */}
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+
+                    if (!hobbyQuery.trim()) return;
+
+                    void handleSelectHobby(
+                        hobbyQuery.trim()
+                    );
+                }}
+                className="flex gap-2"
+            >
+                <input
+                    type="text"
+                    value={hobbyQuery}
+                    onChange={(event) =>
+                        setHobbyQuery(event.target.value)
+                    }
+                    placeholder="趣味名を入力"
+                    aria-label="絞り込む趣味名"
+                    maxLength={50}
+                    disabled={isActionDisabled}
+                    className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-900"
+                />
+
+                <button
+                    type="submit"
+                    disabled={
+                        isActionDisabled ||
+                        !hobbyQuery.trim()
+                    }
+                    className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                    絞り込む
+                </button>
+            </form>
+
+            {/* 趣味カテゴリ */}
             <div className="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    onClick={() =>
+                        void handleSelectHobby(null)
+                    }
+                    disabled={isActionDisabled}
+                    aria-pressed={feedHobby === null}
+                    className={`rounded-full px-4 py-2 text-sm disabled:opacity-50 ${
+                        feedHobby === null
+                            ? "bg-indigo-600 text-white"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }`}
+                >
+                    すべて
+                </button>
+
                 {hobbies.map((hobby) => (
                     <button
                         key={hobby}
                         type="button"
-                        onClick={() => setSelectedHobby(hobby)}
-                        className={`rounded-full px-4 py-2 text-sm ${
-                            activeHobby === hobby
+                        onClick={() =>
+                            void handleSelectHobby(hobby)
+                        }
+                        disabled={isActionDisabled}
+                        aria-pressed={feedHobby === hobby}
+                        className={`rounded-full px-4 py-2 text-sm disabled:opacity-50 ${
+                            feedHobby === hobby
                                 ? "bg-indigo-600 text-white"
                                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                         }`}
@@ -130,6 +231,46 @@ export default function SnsFeed() {
                     </button>
                 ))}
             </div>
+
+            {/* 絞り込み状態 */}
+            {isFiltering && (
+                <p
+                    role="status"
+                    className="text-sm text-zinc-500"
+                >
+                    趣味別の投稿を取得しています...
+                </p>
+            )}
+
+            {/* 再取得状態 */}
+            {isRefreshing && (
+                <p
+                    role="status"
+                    className="text-sm text-zinc-500"
+                >
+                    最新の投稿を取得しています...
+                </p>
+            )}
+
+            {/* 絞り込みエラー */}
+            {filterError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                >
+                    {filterError}
+                </div>
+            )}
+
+            {/* 再取得エラー */}
+            {refreshError && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                >
+                    {refreshError}
+                </div>
+            )}
 
             <LikeFeedback />
 
@@ -167,11 +308,9 @@ export default function SnsFeed() {
                     </h3>
 
                     <p className="mt-2 text-sm text-zinc-500">
-                        {posts.length === 0
-                            ? "趣味について投稿してみましょう。"
-                            : hasMore
-                                ? "取得済みの投稿には一致するものがありません。さらに投稿を取得できます。"
-                                : "選択した条件に一致する投稿がありません。"}
+                        {feedHobby
+                            ? "選択した趣味に一致する投稿がありません。"
+                            : "趣味について投稿してみましょう。"}
                     </p>
                 </div>
             ) : (
@@ -187,7 +326,6 @@ export default function SnsFeed() {
             {/* ページネーション */}
             {!isLoading && !error && (
                 <div className="space-y-4 py-4 text-center">
-                    {/* 追加取得エラー */}
                     {loadMoreError && (
                         <div
                             role="alert"
@@ -197,8 +335,7 @@ export default function SnsFeed() {
                         </div>
                     )}
 
-                    {/* もっと見るボタン */}
-                    {hasMore ? (
+                    {feedHasMore ? (
                         <button
                             type="button"
                             onClick={handleLoadMore}
@@ -211,18 +348,15 @@ export default function SnsFeed() {
                                     ? "再試行する"
                                     : "もっと見る"}
                         </button>
-                    ) : posts.length > 0 ? (
+                    ) : feedPosts.length > 0 ? (
                         <p className="text-sm text-zinc-400">
                             これ以上の投稿はありません
                         </p>
                     ) : null}
 
-                    {/* 取得済み件数 */}
-                    {posts.length > 0 && (
+                    {feedPosts.length > 0 && (
                         <p className="text-xs text-zinc-500">
-                            {posts.length}件の投稿を取得済み
-                            {activeHobby !== "すべて" &&
-                                `（${sortedPosts.length}件表示）`}
+                            {feedPosts.length}件の投稿を取得済み
                         </p>
                     )}
                 </div>
