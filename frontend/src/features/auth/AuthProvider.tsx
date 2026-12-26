@@ -9,26 +9,54 @@ import {
     type ReactNode,
 } from "react";
 
-import type { User, AuthContextType } from "./types";
-import { getCurrentUser, logout as logoutApi } from "./api";
+import type {
+    User,
+    AuthContextType,
+} from "./types";
 
-const AuthContext = createContext<AuthContextType | null>(null);
+import {
+    getCurrentUser,
+    logout as logoutApi,
+} from "./api";
+
+const AuthContext =
+    createContext<AuthContextType | null>(null);
+
+// 旧方式で保存された分析結果を削除
+function clearLegacyAbstractionResult(): void {
+    try {
+        window.sessionStorage.removeItem(
+            "abstractionResult"
+        );
+    } catch {
+        // ストレージを利用できない場合も
+        // 認証処理は継続する
+    }
+}
 
 export function AuthProvider({
     children,
 }: {
     children: ReactNode;
 }) {
-    const [user, setUser] = useState<User | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState("");
+    const [user, setUser] =
+        useState<User | null>(null);
 
+    const [isLoading, setIsLoading] =
+        useState(true);
+
+    const [error, setError] =
+        useState("");
+
+    // ユーザー情報の再取得
     const refreshUser = useCallback(async () => {
         setIsLoading(true);
         setError("");
 
         try {
-            const currentUser = await getCurrentUser();
+            const currentUser =
+                await getCurrentUser();
+
             setUser(currentUser);
         } catch (err) {
             setUser(null);
@@ -43,14 +71,19 @@ export function AuthProvider({
         }
     }, []);
 
+    // 初回認証確認
     useEffect(() => {
+        // 旧分析結果を削除
+        clearLegacyAbstractionResult();
+
         let cancelled = false;
 
         const initializeAuth = async () => {
             try {
-                const currentUser = await getCurrentUser();
+                const currentUser =
+                    await getCurrentUser();
 
-                if(!cancelled) {
+                if (!cancelled) {
                     setUser(currentUser);
                 }
             } catch (err) {
@@ -64,12 +97,12 @@ export function AuthProvider({
                     );
                 }
             } finally {
-                if(!cancelled) {
+                if (!cancelled) {
                     setIsLoading(false);
                 }
             }
         };
-        
+
         void initializeAuth();
 
         return () => {
@@ -77,12 +110,17 @@ export function AuthProvider({
         };
     }, []);
 
+    // ログアウト処理
     const logout = useCallback(async () => {
         setIsLoading(true);
         setError("");
 
         try {
             await logoutApi();
+
+            // 旧分析結果を削除
+            clearLegacyAbstractionResult();
+
             setUser(null);
         } catch (err) {
             setError(
@@ -111,6 +149,7 @@ export function AuthProvider({
     );
 }
 
+// 認証Contextの取得
 export function useAuth() {
     const context = useContext(AuthContext);
 
