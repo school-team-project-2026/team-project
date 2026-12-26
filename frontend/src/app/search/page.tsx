@@ -15,12 +15,9 @@ import { usePosts } from "@/features/posts/PostProvider";
 import { usePostActions } from "@/features/posts/usePostActions";
 import PostEditForm from "@/features/posts/PostEditForm";
 
-import {
-    getHobbies,
-} from "@/features/posts/utils";
+import { getHobbies } from "@/features/posts/utils";
 
 import LikeFeedback from "@/features/posts/LikeFeedback";
-
 import AuthGuard from "@/features/auth/AuthGuard";
 
 function SearchContent() {
@@ -53,6 +50,9 @@ function SearchScreen({
     const {
         editingPost,
         isActionDisabled,
+        isRefreshDisabled,
+        isRefreshing,
+        refreshError,
         deleteError,
         loadMoreError,
         handleDelete,
@@ -60,6 +60,7 @@ function SearchScreen({
         handleSaveEdit,
         handleCancelEdit,
         handleLoadMore,
+        handleRefresh,
     } = usePostActions();
 
     // 趣味カテゴリの生成
@@ -95,6 +96,7 @@ function SearchScreen({
 
                     <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
                         <div className="mx-auto max-w-3xl space-y-6">
+
                             {/* 検索バー */}
                             <PostSearchBar
                                 query={query}
@@ -113,6 +115,30 @@ function SearchScreen({
                                 sortBy={sortBy}
                                 onSortChange={setSortBy}
                             />
+
+                            {/* 最新投稿の再取得 */}
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={handleRefresh}
+                                    disabled={isRefreshDisabled}
+                                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {isRefreshing
+                                        ? "取得中..."
+                                        : "最新の投稿を取得"}
+                                </button>
+                            </div>
+
+                            {/* 再取得エラー */}
+                            {refreshError && (
+                                <div
+                                    role="alert"
+                                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                                >
+                                    {refreshError}
+                                </div>
+                            )}
 
                             {/* 投稿編集フォーム */}
                             {editingPost && (
@@ -218,6 +244,7 @@ function SearchScreen({
 
                                     {/* ページネーション */}
                                     <div className="space-y-4 py-4 text-center">
+
                                         {/* 追加取得エラー */}
                                         {loadMoreError && (
                                             <div

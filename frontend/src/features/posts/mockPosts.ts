@@ -10,6 +10,7 @@ export const mockPosts: Post[] = [
         is_mine: false,
         like_count: 12,
         is_liked: false,
+        shared_recommendation: null,
     },
     {
         id: "2",
@@ -20,6 +21,7 @@ export const mockPosts: Post[] = [
         is_mine: false,
         like_count: 12,
         is_liked: false,
+        shared_recommendation: null,
     },
     {
         id: "3",
@@ -30,5 +32,6 @@ export const mockPosts: Post[] = [
         is_mine: false,
         like_count: 12,
         is_liked: false,
+        shared_recommendation: null,
     },
 ];
