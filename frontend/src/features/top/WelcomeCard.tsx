@@ -1,53 +1,57 @@
+"use client";
+
+import Link from "next/link";
+import { useAuth } from "@/features/auth/AuthProvider";
+
 export default function WelcomeCard() {
+    const { user } = useAuth();
+
     return (
-        <section className="rounded-xl bg-white p-5 shadow-sm">
+        <section className="space-y-4 rounded-xl bg-white p-5 shadow-sm dark:bg-zinc-800">
 
-            <h2 className="text-lg font-bold text-gray-900">
-                ようこそ！
-            </h2>
+            {/* ログインユーザーへの挨拶 */}
+            <div>
+                <h2 className="break-words text-lg font-bold text-gray-900 dark:text-zinc-100">
+                    {user?.display_name
+                        ? `ようこそ、${user.display_name}さん！`
+                        : "ようこそ！"}
+                </h2>
 
-            <p className="mt-2 text-sm text-gray-500">
-                あと1ステップで、あなた向けのホームが完成します。
-            </p>
-
-            {/* 初期設定の進捗 */}
-            <div className="mt-5">
-                <div className="mb-2 flex justify-between text-sm">
-                    <span className="text-gray-700">
-                        初期設定の進捗
-                    </span>
-                    <span className="text-indigo-600">
-                        50%
-                    </span>
-                </div>
-
-                <div className="h-2 w-full rounded-full bg-gray-200">
-                    <div className="h-2 w-1/2 rounded-full bg-indigo-500" />
-                </div>
+                <p className="mt-2 text-sm text-gray-500 dark:text-zinc-400">
+                    あなたの好きなことから、
+                    新しい趣味を見つけましょう。
+                </p>
             </div>
 
-            {/* ステップ一覧 */}
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* 趣味分析・趣味管理への導線 */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Link
+                    href="/abstraction"
+                    className="space-y-2 rounded-lg bg-green-50 p-4 transition-colors hover:bg-green-100 dark:bg-green-950 dark:hover:bg-green-900"
+                >
+                    <h3 className="font-medium text-green-700 dark:text-green-300">
+                        趣味を分析する
+                    </h3>
 
-                <div className="rounded-lg bg-indigo-50 p-4">
-                    <p className="font-medium text-indigo-700">
-                        ✓ プロフィール完成
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">
+                        AIで新しい趣味を見つける
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                        完了
-                    </p>
-                </div>
+                </Link>
 
-                <div className="rounded-lg bg-gray-100 p-4">
-                    <p className="font-medium text-gray-700">
-                        仲間とつながる
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                        未完了
-                    </p>
-                </div>
+                <Link
+                    href="/abstraction/interests"
+                    className="space-y-2 rounded-lg bg-indigo-50 p-4 transition-colors hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900"
+                >
+                    <h3 className="font-medium text-indigo-700 dark:text-indigo-300">
+                        マイ趣味を管理
+                    </h3>
 
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">
+                        自分の好きな趣味を登録する
+                    </p>
+                </Link>
             </div>
+
         </section>
     );
 }
