@@ -1,127 +1,113 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Sidebar } from '@/components/sidebar/sidebar';
-import { Header } from '@/components/header/header';
-import {SettingsSubNav, 
-  isSettingsMenuId, 
-  type SettingsMenuId, 
-} from '@/features/settings/SettingsSubNav';
-import { SettingsModal } from '@/features/settings/SettingsModal';
-import { SettingsContent } from '@/features/settings/SettingsContent';
-import { useUserSettings } from '@/features/settings/useUserSettings';
-import AuthGuard from '@/features/auth/AuthGuard';
+import { useState } from "react";
+
+import { Sidebar } from "@/components/sidebar/sidebar";
+import { Header } from "@/components/header/header";
+
+import {
+    SettingsSubNav,
+    type SettingsMenuId,
+} from "@/features/settings/SettingsSubNav";
+
+import { SettingsModal } from "@/features/settings/SettingsModal";
+import { SettingsContent } from "@/features/settings/SettingsContent";
+import { useUserSettings } from "@/features/settings/useUserSettings";
+
+import AuthGuard from "@/features/auth/AuthGuard";
+import { useAuth } from "@/features/auth/AuthProvider";
+
+function SettingsScreen() {
+    const { logout, isLoading } = useAuth();
+
+    const [activeMenu, setActiveMenu] =
+        useState<SettingsMenuId>("account");
+
+    const {
+        settings,
+        isSaving,
+        saveError,
+        activeModal,
+        openModal,
+        closeModal,
+        applyChange,
+    } = useUserSettings();
+
+    const handleLogout = async () => {
+        if (isLoading) return;
+
+        await logout();
+    };
+
+    return (
+        <div className="flex h-dvh flex-col">
+            <Header />
+
+            <div className="flex min-h-0 flex-1">
+                <Sidebar />
+
+                <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
+                    <div className="mx-auto max-w-5xl space-y-6">
+                        <div>
+                            <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                                設定
+                            </h1>
+
+                            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                アカウントとHobbixの使い方を管理します。
+                            </p>
+                        </div>
+
+                        {isSaving && (
+                            <p
+                                role="status"
+                                className="text-sm text-zinc-500"
+                            >
+                                表示設定を保存しています...
+                            </p>
+                        )}
+
+                        {saveError && (
+                            <div
+                                role="alert"
+                                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                            >
+                                {saveError}
+                            </div>
+                        )}
+
+                        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+                            <SettingsSubNav
+                                activeMenu={activeMenu}
+                                onSelectMenu={setActiveMenu}
+                            />
+
+                            <SettingsContent
+                                activeMenu={activeMenu}
+                                settings={settings}
+                                onOpenModal={openModal}
+                                onLogout={handleLogout}
+                            />
+                        </div>
+                    </div>
+                </main>
+            </div>
+
+            <SettingsModal
+                modalType={activeModal}
+                settings={settings}
+                isSaving={isSaving}
+                onUpdate={applyChange}
+                onClose={closeModal}
+            />
+        </div>
+    );
+}
 
 export default function SettingsPage() {
-  const router = useRouter();
-
-  const handleLogout = () => {
-    router.push('/login');
-  };
-
-  const [activeMenu, setActiveMenu] =
-    useState<SettingsMenuId>('account');
-
-  const {
-    settings,
-    isSaving,
-    saveError,
-    activeModal,
-    openModal,
-    closeModal,
-    applyChange,
-    deleteAccount,
-  } = useUserSettings();
-
-  const handleSelectMenu = (menuId: string) => {
-    if (isSettingsMenuId(menuId)) {
-      setActiveMenu(menuId);
-    }
-  };
-
-  return (
-    <AuthGuard>
-    <div className="flex h-dvh flex-col">
-      <Header />
-
-      <div className="flex flex-1 min-h-0">
-        <Sidebar />
-
-        <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
-          <div className="mx-auto max-w-5xl space-y-6">
-            {/* ヘッダータイトルと保存ステータス */}
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-                  設定
-                </h1>
-                <p className="mt-1 text-sm text-zinc-500">
-                  アカウントとHobbySNSの使い方を管理します。
-                </p>
-              </div>
-
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    saveError
-                      ? 'bg-red-500'
-                      : isSaving
-                        ? 'animate-pulse bg-amber-500'
-                        : 'bg-emerald-500'
-                  }`}
-                />
-                {saveError
-                  ? '保存失敗'
-                  : isSaving
-                    ? '保存中...'
-                    : 'すべて保存済み'}
-              </span>
-            </div>
-
-            {/* DB保存エラー発生時の通知バナー */}
-            {saveError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-600">
-                {saveError}
-              </div>
-            )}
-
-            {/* 2カラムコンテンツ */}
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-              <SettingsSubNav
-                activeMenu={activeMenu}
-                onSelectMenu={handleSelectMenu}
-              />
-              <SettingsContent
-                activeMenu={activeMenu}
-                settings={settings}
-                onOpenModal={openModal}
-                onToggleNotification={(key) =>
-                 applyChange(settings.toggleNotification(key))
-                }
-                onLogout={handleLogout}
-              />
-
-            </div>
-          </div>
-        </main>
-      </div>
-
-      {/* 編集モーダル */}
-      <SettingsModal
-        modalType={activeModal}
-        settings={settings}
-        onUpdate={applyChange}
-        onDeleteAccount={async () => {
-          const isDeleted = await deleteAccount();
-          if (isDeleted) {
-            alert('アカウントを削除しました。トップページへ移動します。');
-            router.push('/');
-          }
-        }}
-        onClose={closeModal}
-      />
-    </div>
-    </AuthGuard>
-  );
+    return (
+        <AuthGuard>
+            <SettingsScreen />
+        </AuthGuard>
+    );
 }
