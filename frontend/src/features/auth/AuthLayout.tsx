@@ -12,22 +12,28 @@ export default function AuthLayout({
     children,
 }: AuthLayoutProps) {
     return (
-        <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-8 dark:bg-zinc-900">
-            <div className="w-full max-w-md rounded-2xl border border-zinc-200 p-8 shadow-sm dark:border-zinc-700 dark:bg-zinc-800">
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-green-600">
+        <main className="flex min-h-dvh flex-col items-center bg-zinc-50 px-3 py-4 sm:px-4 sm:py-8 dark:bg-zinc-900">
+
+            <div className="my-auto w-full min-w-0 max-w-md rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-8 dark:border-zinc-700 dark:bg-zinc-800">
+
+                <div className="mb-6 text-center sm:mb-8">
+
+                    <h1 className="text-2xl font-bold text-green-600 sm:text-3xl">
                         HobbySNS
                     </h1>
 
-                    <h2 className="mt-6 text-2xl font-bold">
+                    <h2 className="mt-4 text-xl font-bold sm:mt-6 sm:text-2xl">
                         {title}
                     </h2>
 
-                    <p className="mt-2 text-sm text-zinc-500">
+                    <p className="mt-2 text-sm leading-relaxed text-zinc-500">
                         {description}
                     </p>
+
                 </div>
+
                 {children}
+
             </div>
         </main>
     );

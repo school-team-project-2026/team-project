@@ -117,7 +117,7 @@ function ResultDetails({
     };
 
     return (
-        <div className="mx-auto mt-8 max-w-3xl space-y-6">
+        <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 sm:space-y-6">
             {isLoading ? (
                 <p
                     role="status"

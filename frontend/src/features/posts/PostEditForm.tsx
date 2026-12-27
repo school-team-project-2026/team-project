@@ -71,8 +71,8 @@ export default function PostEditForm({
     };
 
     return (
-        <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
-            <h2 className="text-lg font-bold">
+        <section className="min-w-0 space-y-4 rounded-xl border border-zinc-200 bg-white p-3 sm:p-5 dark:border-zinc-700 dark:bg-zinc-800">
+            <h2 className="text-base font-bold sm:text-lg">
                 投稿を編集する
             </h2>
 
@@ -92,7 +92,7 @@ export default function PostEditForm({
                     onChange={(e) => setHobby(e.target.value)}
                     maxLength={HOBBY_LABEL_MAX_LENGTH}
                     disabled={isUpdating}
-                    className="w-full rounded-lg border border-zinc-300 bg-transparent p-3 dark:border-zinc-600 disabled:opacity-50"
+                    className="min-h-11 w-full rounded-lg border border-zinc-300 bg-transparent p-3 text-base dark:border-zinc-600 disabled:opacity-50"
                 />
 
                 <p className="text-right text-xs text-zinc-500">
@@ -116,7 +116,7 @@ export default function PostEditForm({
                     maxLength={POST_CONTENT_MAX_LENGTH}
                     disabled={isUpdating}
                     rows={4}
-                    className="w-full resize-none rounded-lg border border-zinc-300 bg-transparent p-3 dark:border-zinc-600 disabled:opacity-50"
+                    className="w-full resize-y rounded-lg border border-zinc-300 bg-transparent p-3 text-base dark:border-zinc-600 disabled:opacity-50"
                 />
 
                 <p className="text-right text-xs text-zinc-500">
@@ -128,19 +128,19 @@ export default function PostEditForm({
             {error && (
                 <p
                     role="alert"
-                    className="text-sm text-red-500"
+                    className="text-sm text-red-500 [overflow-wrap:anywhere]"
                 >
                     {error}
                 </p>
             )}
 
             {/* 操作ボタン */}
-            <div className="flex justify-end gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end sm:gap-3">
                 <button
                     type="button"
                     onClick={onCancel}
                     disabled={isUpdating}
-                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 sm:px-4 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     キャンセル
                 </button>
@@ -154,7 +154,7 @@ export default function PostEditForm({
                         !hobby.trim() ||
                         !content.trim()
                     }
-                    className="rounded-lg bg-green-700 px-6 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-lg bg-green-700 px-3 py-2 text-sm font-medium text-white hover:bg-green-800 sm:px-6 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isUpdating ? "保存中..." : "変更を保存"}
                 </button>

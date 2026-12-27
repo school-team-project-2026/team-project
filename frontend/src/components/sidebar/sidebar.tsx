@@ -1,109 +1,176 @@
 "use client";
 
-import React from 'react';
-import { usePathname } from 'next/navigation';
-import { BiGlobe } from 'react-icons/bi';
-import { BiHome } from "react-icons/bi";
-import { BiSearchAlt2 } from "react-icons/bi";
-import { BiSolidCog } from "react-icons/bi";
-import { BiWorld } from "react-icons/bi";
-import Link from 'next/link';
+import type { ReactNode } from "react";
 
-//型定義
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import {
+    BiHome,
+    BiGlobe,
+    BiSearchAlt2,
+    BiWorld,
+    BiSolidCog,
+} from "react-icons/bi";
+
 export interface SidebarItem {
     id: string;
     label: string;
-    icon: React.ReactNode;
+    icon: ReactNode;
     href: string;
     badge?: string | number;
 }
 
-//サイドバー固定化のため定数で定義
 const SIDEBAR_ITEMS: SidebarItem[] = [
     {
-        id: 'home',
-        label: 'ホーム',
-        href: '/',
-        icon: <BiHome />
+        id: "home",
+        label: "ホーム",
+        href: "/",
+        icon: <BiHome />,
     },
     {
-        id: 'abstraction',
-        label: '抽象化',
+        id: "abstraction",
+        label: "抽象化",
+        href: "/abstraction",
         icon: <BiGlobe />,
-        href: '/abstraction',
     },
     {
-        id: 'search',
-        label: '検索',
+        id: "search",
+        label: "検索",
+        href: "/search",
         icon: <BiSearchAlt2 />,
-        href: '/search',
     },
     {
-        id: 'sns',
-        label: 'SNS',
+        id: "sns",
+        label: "SNS",
+        href: "/sns",
         icon: <BiWorld />,
-        href: '/sns',
     },
     {
-        id: 'setting',
-        label: '設定',
+        id: "setting",
+        label: "設定",
+        href: "/setting",
         icon: <BiSolidCog />,
-        href: '/setting',
     },
 ];
 
-//サイドバーコンポーネント
-export const Sidebar: React.FC = () => {
-    // クライアントコンポーネントでは初期値として現在のパスを設定
-    const currentPath = usePathname() || '/';
+// 現在のページを判定
+function isActivePath(
+    currentPath: string,
+    href: string
+): boolean {
+    return (
+        currentPath === href ||
+        (
+            href !== "/" &&
+            currentPath.startsWith(`${href}/`)
+        )
+    );
+}
+
+// PC・タブレット用サイドバー
+export function Sidebar() {
+    const currentPath = usePathname() || "/";
 
     return (
-        <aside className="sticky top-0 h-[calc(100dvh-4rem)] w-64 shrink-0 flex flex-col overflow-hidden border-r border-slate-800 bg-slate-900 text-slate-300"
-         aria-label="メインナビゲーション">
-            {/*ナビゲーションリンク*/}
-            <nav className="flex-1 py-4 overflow-y-auto">
+        <aside className="hidden min-h-0 w-20 shrink-0 flex-col overflow-hidden border-r border-slate-800 bg-slate-900 text-slate-300 md:flex lg:w-64">
+
+            <nav
+                aria-label="メインナビゲーション"
+                className="flex-1 overflow-y-auto py-4"
+            >
                 <ul className="space-y-1 px-2">
                     {SIDEBAR_ITEMS.map((item) => {
-                        const isActive = currentPath === item.href ||
-                        (item.href !== "/" && currentPath.startsWith(`${item.href}/`));
+                        const isActive = isActivePath(
+                            currentPath,
+                            item.href
+                        );
+
                         return (
                             <li key={item.id}>
-                                <Link href={item.href}
-                                    className={`relative flex items-center justify-center sm:justify-start gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-all ${
+                                <Link
+                                    href={item.href}
+                                    aria-current={
+                                        isActive ? "page" : undefined
+                                    }
+                                    className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-2 py-3 font-medium transition-colors lg:flex-row lg:justify-start lg:gap-3 lg:px-3 ${
                                         isActive
-                                            ? 'bg-blue-600/10 text-blue-400 font-semibold'
-                                            : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+                                            ? "bg-blue-600/10 text-blue-400"
+                                            : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                                     }`}
                                 >
                                     {isActive && (
-                                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-blue-500 rounded-r-full" />
+                                        <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-blue-500" />
                                     )}
 
-                                    {/*アイコン*/}
-                                    <span className={isActive ? 'text-blue-400' : 'text-slate-400'}>
+                                    <span className="shrink-0 text-2xl lg:text-xl">
                                         {item.icon}
                                     </span>
 
-                                    {/*ラベル*/}
-                                    <span className="hidden sm:inline truncate">{item.label}</span>
+                                    <span className="text-[10px] lg:text-sm">
+                                        {item.label}
+                                    </span>
 
-                                    {/*バッジ*/}
-                                    {item.badge !== undefined &&(
-                                        <span className={`hidden sm:inline-block ml-auto px-2 py-0.5 text-xs rounded-full ${
-                                            isActive
-                                                ? 'bg-blue-500/20 text-blue-300'
-                                                : 'bg-slate-800 text-slate-400'
-                                        }`}
-                                        >
+                                    {item.badge !== undefined && (
+                                        <span className="ml-auto hidden rounded-full bg-slate-800 px-2 py-0.5 text-xs lg:inline-block">
                                             {item.badge}
                                         </span>
                                     )}
                                 </Link>
                             </li>
-                        )
+                        );
                     })}
                 </ul>
             </nav>
         </aside>
-    )
+    );
+}
+
+// スマートフォン用下部ナビゲーション
+export function MobileNav() {
+    const currentPath = usePathname() || "/";
+
+    return (
+        <nav
+            aria-label="モバイルナビゲーション"
+            className="w-full shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)] text-slate-300 md:hidden"
+        >
+            <ul className="grid grid-cols-5">
+                {SIDEBAR_ITEMS.map((item) => {
+                    const isActive = isActivePath(
+                        currentPath,
+                        item.href
+                    );
+
+                    return (
+                        <li key={item.id} className="min-w-0">
+                            <Link
+                                href={item.href}
+                                aria-current={
+                                    isActive ? "page" : undefined
+                                }
+                                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors ${
+                                    isActive
+                                        ? "bg-blue-600/10 text-blue-400"
+                                        : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                                }`}
+                            >
+                                {isActive && (
+                                    <span className="absolute top-0 h-0.5 w-8 rounded-full bg-blue-500" />
+                                )}
+
+                                <span className="text-2xl">
+                                    {item.icon}
+                                </span>
+
+                                <span className="text-[10px] font-medium">
+                                    {item.label}
+                                </span>
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </nav>
+    );
 }

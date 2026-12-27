@@ -8,9 +8,7 @@ import type {
     InterestItemCreate,
 } from "@/features/interests/types";
 
-import {
-    useInterestItems,
-} from "@/features/interests/useInterestItems";
+import { useInterestItems } from "@/features/interests/useInterestItems";
 
 import InterestForm from "@/features/interests/InterestForm";
 import InterestCard from "@/features/interests/InterestCard";
@@ -51,9 +49,7 @@ export default function InterestManagementPage() {
     };
 
     // 編集対象の選択
-    const handleEdit = (
-        item: InterestItem
-    ) => {
+    const handleEdit = (item: InterestItem) => {
         if (isActionDisabled) return;
 
         setEditingItemId(item.id);
@@ -108,23 +104,23 @@ export default function InterestManagementPage() {
     };
 
     return (
-        <div className="mx-auto max-w-3xl space-y-6">
+        <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 sm:space-y-6">
 
             {/* 趣味分析画面に戻る */}
             <Link
                 href="/abstraction"
-                className="inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700"
+                className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700"
             >
                 ← 趣味分析に戻る
             </Link>
 
             {/* ページタイトル */}
             <div>
-                <h1 className="text-2xl font-bold">
+                <h1 className="text-xl font-bold sm:text-2xl">
                     マイ趣味
                 </h1>
 
-                <p className="mt-2 text-sm text-zinc-500">
+                <p className="mt-2 text-sm leading-relaxed text-zinc-500">
                     自分の好きな趣味を登録・管理できます。
                 </p>
             </div>
@@ -133,7 +129,7 @@ export default function InterestManagementPage() {
             {error && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                 >
                     {error}
                 </div>
@@ -161,11 +157,12 @@ export default function InterestManagementPage() {
             )}
 
             {/* 趣味一覧 */}
-            <section className="space-y-4">
+            <section className="min-w-0 space-y-4">
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
+
                     <div>
-                        <h2 className="text-xl font-bold">
+                        <h2 className="text-lg font-bold sm:text-xl">
                             登録済みの趣味
                         </h2>
 
@@ -178,7 +175,7 @@ export default function InterestManagementPage() {
                         type="button"
                         onClick={() => void refreshItems()}
                         disabled={isActionDisabled}
-                        className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         再取得
                     </button>
@@ -194,7 +191,8 @@ export default function InterestManagementPage() {
                     </p>
                 ) : items.length === 0 ? (
                     !error && (
-                        <div className="rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-600">
+                        <div className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center sm:p-10 dark:border-zinc-600">
+
                             <h3 className="font-medium">
                                 趣味が登録されていません
                             </h3>
@@ -205,7 +203,8 @@ export default function InterestManagementPage() {
                         </div>
                     )
                 ) : (
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+
                         {items.map((item) => (
                             <InterestCard
                                 key={item.id}
@@ -215,6 +214,7 @@ export default function InterestManagementPage() {
                                 onDelete={handleDelete}
                             />
                         ))}
+
                     </div>
                 )}
             </section>

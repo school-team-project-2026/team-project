@@ -5,7 +5,7 @@ import { BiShow, BiHide } from "react-icons/bi";
 
 type PasswordInputProps = {
     id: string;
-    label:string;
+    label: string;
     value: string;
     onChange: (value: string) => void;
     placeholder: string;
@@ -23,7 +23,8 @@ export default function PasswordInput({
     const [isVisible, setIsVisible] = useState(false);
 
     return (
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
+
             <label
                 htmlFor={id}
                 className="block text-sm font-medium"
@@ -32,6 +33,7 @@ export default function PasswordInput({
             </label>
 
             <div className="relative">
+
                 <input
                     id={id}
                     type={isVisible ? "text" : "password"}
@@ -40,7 +42,7 @@ export default function PasswordInput({
                     placeholder={placeholder}
                     autoComplete={autoComplete}
                     required
-                    className="w-full rounded-lg border border-zinc-300 py-3 pl-4 pr-12 text-sm outline-none focus:border-green-500 dark:border-zinc-600 dark:bg-zinc-900"
+                    className="min-h-11 w-full rounded-lg border border-zinc-300 py-3 pl-3 pr-14 text-base outline-none focus:border-green-500 sm:pl-4 dark:border-zinc-600 dark:bg-zinc-900"
                 />
 
                 <button
@@ -51,7 +53,7 @@ export default function PasswordInput({
                             ? "パスワードを隠す"
                             : "パスワードを表示する"
                     }
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors hover:text-green-600"
+                    className="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:text-green-600"
                 >
                     {isVisible ? (
                         <BiHide size={22} />
@@ -59,7 +61,8 @@ export default function PasswordInput({
                         <BiShow size={22} />
                     )}
                 </button>
+
             </div>
         </div>
-    )
+    );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { RecommendationHistory } from "./types";
+
 import RecommendationHistoryCard from "./RecommendationHistoryCard";
 
 type RecommendationHistoryListProps = {
@@ -44,9 +45,10 @@ export default function RecommendationHistoryList({
     }
 
     return (
-        <section className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold">
+        <section className="min-w-0 space-y-4 sm:space-y-6">
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold sm:text-xl">
                     推薦履歴
                 </h2>
 
@@ -54,24 +56,27 @@ export default function RecommendationHistoryList({
                     type="button"
                     onClick={onRefresh}
                     disabled={isDisabled}
-                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:opacity-50"
+                    className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:opacity-50"
                 >
                     再取得
                 </button>
             </div>
 
+            {/* エラー表示 */}
             {error && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                 >
                     {error}
                 </div>
             )}
 
+            {/* 推薦履歴一覧 */}
             {histories.length === 0 ? (
                 !error && (
-                    <div className="rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-600">
+                    <div className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center sm:p-10 dark:border-zinc-600">
+
                         <h3 className="font-medium">
                             推薦履歴がありません
                         </h3>
@@ -82,7 +87,8 @@ export default function RecommendationHistoryList({
                     </div>
                 )
             ) : (
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-2 xl:gap-4">
+
                     {histories.map((history) => (
                         <RecommendationHistoryCard
                             key={history.id}
@@ -95,13 +101,15 @@ export default function RecommendationHistoryList({
                 </div>
             )}
 
+            {/* ページ切り替え */}
             {(page > 1 || hasNextPage) && (
-                <div className="flex items-center justify-center gap-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+
                     <button
                         type="button"
                         onClick={onPreviousPage}
                         disabled={isDisabled || page <= 1}
-                        className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         前へ
                     </button>
@@ -114,7 +122,7 @@ export default function RecommendationHistoryList({
                         type="button"
                         onClick={onNextPage}
                         disabled={isDisabled || !hasNextPage}
-                        className="rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         次へ
                     </button>
