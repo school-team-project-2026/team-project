@@ -32,15 +32,15 @@ function PostCard({
         post.shared_recommendation;
 
     return (
-        <article className="w-full rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <article className="w-full min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
 
             {/* 趣味カテゴリ */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-600">
+                <span className="max-w-full rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-600 [overflow-wrap:anywhere]">
                     #{post.hobby_label}
                 </span>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <span className="text-xs text-gray-400">
                         匿名投稿
                     </span>
@@ -72,13 +72,13 @@ function PostCard({
             </div>
 
             {/* 投稿本文 */}
-            <p className="mb-4 whitespace-pre-wrap break-words text-gray-700">
-                {post.content}
-            </p>
+            <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed text-gray-700 [overflow-wrap:anywhere] sm:text-base">
+    {post.content}
+</p>
 
             {/* 推薦共有情報 */}
             {sharedRecommendation && (
-                <div className="mb-4 space-y-2 rounded-xl border border-green-200 bg-green-50 p-4">
+                <div className="mb-4 min-w-0 space-y-2 rounded-xl border border-green-200 bg-green-50 p-3 sm:p-4">
                     <div className="flex items-center gap-2 text-green-700">
                         <BiShare size={18} />
 
@@ -117,7 +117,7 @@ function PostCard({
                     onClick={() => onLike?.(post.id)}
                     disabled={disabled || !onLike}
                     aria-pressed={isLiked}
-                    className={`flex items-center gap-2 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`flex items-center gap-2 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50 min-h-11 min-w-11${
                         isLiked
                             ? "text-red-500"
                             : "text-gray-500"
@@ -141,7 +141,7 @@ function PostCard({
 
                 <button
                     type="button"
-                    className="text-gray-500 hover:text-indigo-500"
+                    className="text-gray-500 hover:text-indigo-500 min-h-11 min-w-11 flex items-center justify-center"
                     aria-label="コメント"
                 >
                     <BiComment size={20} />
@@ -149,7 +149,7 @@ function PostCard({
 
                 <button
                     type="button"
-                    className="ml-auto text-gray-500 hover:text-indigo-500"
+                    className="ml-auto text-gray-500 hover:text-indigo-500 min-h-11 min-w-11 flex items-center justify-center"
                     aria-label="シェア"
                 >
                     <BiShare size={20} />

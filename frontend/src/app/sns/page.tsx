@@ -1,30 +1,24 @@
-import { Sidebar } from '@/components/sidebar/sidebar';
-import { Header } from '@/components/header/header';
+import AppLayout from "@/components/layout/AppLayout";
+
 import SnsFeed from "@/features/sns/SnsFeed";
-import AuthGuard from '@/features/auth/AuthGuard';
+import AuthGuard from "@/features/auth/AuthGuard";
 
 export default function Sns_Home() {
-  return (
-    <AuthGuard>
-      <div className="flex h-dvh flex-col">
-        <Header />
+    return (
+        <AuthGuard>
+            <AppLayout>
 
-        <div className="flex flex-1 min-h-0">
-          <Sidebar />
+                <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
 
-          <main className="min-w-0 flex-1 overflow-y-auto bg-zinc-50 px-6 py-8 dark:bg-zinc-900">
-            <div className="mx-auto max-w-3xl space-y-6">
+                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                        SNSホーム
+                    </h1>
 
-              <h1 className="text-3xl font-semibold tracking-tight">
-                SNSホーム
-              </h1>
+                    <SnsFeed />
 
-              <SnsFeed />
+                </div>
 
-            </div>
-          </main>
-        </div>
-      </div>
-    </AuthGuard>
-  );
+            </AppLayout>
+        </AuthGuard>
+    );
 }

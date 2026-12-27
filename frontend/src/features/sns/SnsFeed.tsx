@@ -86,7 +86,8 @@ export default function SnsFeed() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+
             {/* 投稿フォーム */}
             <PostForm
                 onPost={addPost}
@@ -107,7 +108,9 @@ export default function SnsFeed() {
 
             {/* 並べ替え・再取得 */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex gap-2">
+
+                <div className="flex flex-wrap gap-2">
+
                     <button
                         type="button"
                         onClick={() =>
@@ -116,7 +119,7 @@ export default function SnsFeed() {
                         aria-pressed={
                             sortBy === "newest"
                         }
-                        className={`rounded-lg px-4 py-2 text-sm ${
+                        className={`min-h-11 rounded-lg px-4 py-2 text-sm transition-colors ${
                             sortBy === "newest"
                                 ? "bg-green-700 text-white"
                                 : "bg-gray-100 text-gray-600"
@@ -133,7 +136,7 @@ export default function SnsFeed() {
                         aria-pressed={
                             sortBy === "likes"
                         }
-                        className={`rounded-lg px-4 py-2 text-sm ${
+                        className={`min-h-11 rounded-lg px-4 py-2 text-sm transition-colors ${
                             sortBy === "likes"
                                 ? "bg-green-700 text-white"
                                 : "bg-gray-100 text-gray-600"
@@ -141,6 +144,7 @@ export default function SnsFeed() {
                     >
                         人気順
                     </button>
+
                 </div>
 
                 {/* 最新投稿の再取得ボタン */}
@@ -148,12 +152,13 @@ export default function SnsFeed() {
                     type="button"
                     onClick={handleRefresh}
                     disabled={isRefreshDisabled}
-                    className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isRefreshing
                         ? "更新中..."
                         : "最新の投稿を取得"}
                 </button>
+
             </div>
 
             {/* 趣味名による絞り込み */}
@@ -167,7 +172,7 @@ export default function SnsFeed() {
                         hobbyQuery.trim()
                     );
                 }}
-                className="flex gap-2"
+                className="flex w-full min-w-0 gap-2"
             >
                 <input
                     type="text"
@@ -179,7 +184,7 @@ export default function SnsFeed() {
                     aria-label="絞り込む趣味名"
                     maxLength={50}
                     disabled={isActionDisabled}
-                    className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-900"
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-base dark:border-zinc-600 dark:bg-zinc-900"
                 />
 
                 <button
@@ -188,14 +193,16 @@ export default function SnsFeed() {
                         isActionDisabled ||
                         !hobbyQuery.trim()
                     }
-                    className="shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="min-h-11 shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
                 >
                     絞り込む
                 </button>
+
             </form>
 
             {/* 趣味カテゴリ */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2">
+
                 <button
                     type="button"
                     onClick={() =>
@@ -203,7 +210,7 @@ export default function SnsFeed() {
                     }
                     disabled={isActionDisabled}
                     aria-pressed={feedHobby === null}
-                    className={`rounded-full px-4 py-2 text-sm disabled:opacity-50 ${
+                    className={`min-h-11 max-w-full rounded-full px-4 py-2 text-sm [overflow-wrap:anywhere] disabled:opacity-50 ${
                         feedHobby === null
                             ? "bg-indigo-600 text-white"
                             : "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -221,7 +228,7 @@ export default function SnsFeed() {
                         }
                         disabled={isActionDisabled}
                         aria-pressed={feedHobby === hobby}
-                        className={`rounded-full px-4 py-2 text-sm disabled:opacity-50 ${
+                        className={`min-h-11 max-w-full rounded-full px-4 py-2 text-sm [overflow-wrap:anywhere] disabled:opacity-50 ${
                             feedHobby === hobby
                                 ? "bg-indigo-600 text-white"
                                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -230,6 +237,7 @@ export default function SnsFeed() {
                         {hobby}
                     </button>
                 ))}
+
             </div>
 
             {/* 絞り込み状態 */}
@@ -256,7 +264,7 @@ export default function SnsFeed() {
             {filterError && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                 >
                     {filterError}
                 </div>
@@ -266,7 +274,7 @@ export default function SnsFeed() {
             {refreshError && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                 >
                     {refreshError}
                 </div>
@@ -278,7 +286,7 @@ export default function SnsFeed() {
             {deleteError && (
                 <div
                     role="alert"
-                    className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                 >
                     {deleteError}
                 </div>
@@ -295,14 +303,15 @@ export default function SnsFeed() {
             ) : error ? (
                 <div
                     role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950"
+                    className="rounded-xl border border-red-200 bg-red-50 p-3 sm:p-5 dark:border-red-900 dark:bg-red-950"
                 >
-                    <p className="text-sm text-red-600 dark:text-red-400">
+                    <p className="text-sm text-red-600 [overflow-wrap:anywhere] dark:text-red-400">
                         {error}
                     </p>
                 </div>
             ) : sortedPosts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-zinc-300 p-10 text-center dark:border-zinc-600">
+                <div className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center sm:p-10 dark:border-zinc-600">
+
                     <h3 className="font-medium">
                         投稿がありません
                     </h3>
@@ -312,6 +321,7 @@ export default function SnsFeed() {
                             ? "選択した趣味に一致する投稿がありません。"
                             : "趣味について投稿してみましょう。"}
                     </p>
+
                 </div>
             ) : (
                 <SnsTimeline
@@ -326,10 +336,11 @@ export default function SnsFeed() {
             {/* ページネーション */}
             {!isLoading && !error && (
                 <div className="space-y-4 py-4 text-center">
+
                     {loadMoreError && (
                         <div
                             role="alert"
-                            className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 [overflow-wrap:anywhere] sm:p-4 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
                         >
                             {loadMoreError}
                         </div>
@@ -340,7 +351,7 @@ export default function SnsFeed() {
                             type="button"
                             onClick={handleLoadMore}
                             disabled={isActionDisabled}
-                            className="rounded-lg border border-zinc-300 px-8 py-3 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="min-h-11 w-full rounded-lg border border-zinc-300 px-4 py-3 text-sm font-medium transition-colors hover:bg-zinc-100 sm:w-auto sm:px-8 dark:border-zinc-600 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isLoadingMore
                                 ? "投稿を取得しています..."
@@ -359,8 +370,10 @@ export default function SnsFeed() {
                             {feedPosts.length}件の投稿を取得済み
                         </p>
                     )}
+
                 </div>
             )}
+
         </div>
     );
 }

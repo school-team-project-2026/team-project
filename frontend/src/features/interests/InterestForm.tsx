@@ -63,18 +63,19 @@ export default function InterestForm({
     return (
         <form
             onSubmit={handleSubmit}
-            className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800"
+            className="min-w-0 space-y-4 rounded-xl border border-zinc-200 bg-white p-4 sm:space-y-5 sm:p-6 dark:border-zinc-700 dark:bg-zinc-800"
         >
-            <h2 className="text-xl font-bold">
+            <h2 className="text-lg font-bold sm:text-xl">
                 {mode === "create"
                     ? "趣味を登録する"
-                    : "趣味を編集する"
-                }
+                    : "趣味を編集する"}
             </h2>
 
+            {/* 趣味名 */}
             <div className="space-y-2">
                 <label className="block text-sm font-medium">
                     趣味名
+
                     <span className="ml-2 text-xs text-red-500">
                         必須
                     </span>
@@ -86,7 +87,7 @@ export default function InterestForm({
                         placeholder="例：プログラミング"
                         disabled={isDisabled}
                         required
-                        className="mt-2 w-full rounded-lg border border-zinc-300 px-4 py-3 dark:border-zinc-600 dark:bg-zinc-900"
+                        className="mt-2 min-h-11 w-full rounded-lg border border-zinc-300 px-3 py-3 text-base sm:px-4 dark:border-zinc-600 dark:bg-zinc-900 disabled:opacity-50"
                     />
                 </label>
 
@@ -95,9 +96,11 @@ export default function InterestForm({
                 </p>
             </div>
 
+            {/* カテゴリ */}
             <div className="space-y-2">
                 <label className="block text-sm font-medium">
                     カテゴリ
+
                     <span className="ml-2 text-xs text-red-500">
                         必須
                     </span>
@@ -109,7 +112,7 @@ export default function InterestForm({
                         placeholder="例：IT・技術"
                         disabled={isDisabled}
                         required
-                        className="mt-2 w-full rounded-lg border border-zinc-300 px-4 py-3 dark:border-zinc-600 dark:bg-zinc-900"
+                        className="mt-2 min-h-11 w-full rounded-lg border border-zinc-300 px-3 py-3 text-base sm:px-4 dark:border-zinc-600 dark:bg-zinc-900 disabled:opacity-50"
                     />
                 </label>
 
@@ -118,9 +121,11 @@ export default function InterestForm({
                 </p>
             </div>
 
+            {/* 好きな理由 */}
             <div className="space-y-2">
                 <label className="block text-sm font-medium">
                     好きな理由
+
                     <span className="ml-2 text-xs text-zinc-500">
                         任意
                     </span>
@@ -131,7 +136,7 @@ export default function InterestForm({
                         placeholder="なぜこの趣味が好きなのか入力してください。"
                         disabled={isDisabled}
                         rows={5}
-                        className="mt-2 w-full resize-y rounded-lg border border-zinc-300 px-4 py-3 dark:border-zinc-600 dark:bg-zinc-900"
+                        className="mt-2 w-full resize-y rounded-lg border border-zinc-300 px-3 py-3 text-base sm:px-4 dark:border-zinc-600 dark:bg-zinc-900 disabled:opacity-50"
                     />
                 </label>
 
@@ -140,13 +145,15 @@ export default function InterestForm({
                 </p>
             </div>
 
-            <div className="flex justify-end gap-3">
+            {/* 操作ボタン */}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+
                 {mode === "edit" && onCancel && (
                     <button
                         type="button"
                         onClick={onCancel}
                         disabled={isSubmitting}
-                        className="rounded-lg border border-zinc-300 px-5 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:opacity-50"
+                        className="min-h-11 rounded-lg border border-zinc-300 px-5 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-700 disabled:opacity-50"
                     >
                         キャンセル
                     </button>
@@ -158,19 +165,22 @@ export default function InterestForm({
                         isDisabled ||
                         !name.trim() ||
                         !category.trim() ||
-                        Array.from(name.trim()).length > INTEREST_LIMITS.name ||
-                        Array.from(category.trim()).length > INTEREST_LIMITS.category ||
-                        Array.from(comment.trim()).length > INTEREST_LIMITS.comment
+                        Array.from(name.trim()).length >
+                            INTEREST_LIMITS.name ||
+                        Array.from(category.trim()).length >
+                            INTEREST_LIMITS.category ||
+                        Array.from(comment.trim()).length >
+                            INTEREST_LIMITS.comment
                     }
-                    className="rounded-lg bg-green-600 px-5 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-11 rounded-lg bg-green-600 px-5 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isSubmitting
                         ? "処理中..."
                         : mode === "create"
                             ? "趣味を登録する"
-                            : "変更を保存する" 
-                    }
+                            : "変更を保存する"}
                 </button>
+
             </div>
         </form>
     );

@@ -1,12 +1,14 @@
-import React from 'react';
-import AuthStatus from '@/features/auth/AuthStatus';
+import AuthStatus from "@/features/auth/AuthStatus";
 
-export const Header: React.FC = () => {
+export function Header() {
     return (
-        <header className="flex h-16 w-full shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 px-6 text-white">
-            <span className="text-lg font-bold">Header</span>
+        <header className="flex min-h-16 w-full shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-3 py-2 text-white sm:px-6">
 
-            <AuthStatus/>
+            <span className="shrink-0 text-lg font-bold sm:text-xl">
+                Hobbix
+            </span>
+
+            <AuthStatus />
         </header>
-    )
+    );
 }

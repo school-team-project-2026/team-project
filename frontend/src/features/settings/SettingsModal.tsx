@@ -46,7 +46,10 @@ export function SettingsModal({
         if (modalType !== "theme") return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && !isSaving) {
+            if (
+                event.key === "Escape" &&
+                !isSaving
+            ) {
                 onClose();
             }
         };
@@ -81,16 +84,22 @@ export function SettingsModal({
             onClick={() => {
                 if (!isSaving) onClose();
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
         >
+
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="theme-modal-title"
-                onClick={(event) => event.stopPropagation()}
-                className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+                onClick={(event) =>
+                    event.stopPropagation()
+                }
+                className="max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-md overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl sm:p-6 dark:border-zinc-700 dark:bg-zinc-900"
             >
-                <div className="mb-4 flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-700">
+
+                {/* モーダルヘッダー */}
+                <div className="mb-4 flex items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
+
                     <h3
                         id="theme-modal-title"
                         className="font-bold text-zinc-900 dark:text-zinc-100"
@@ -103,13 +112,16 @@ export function SettingsModal({
                         onClick={onClose}
                         disabled={isSaving}
                         aria-label="閉じる"
-                        className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
                     >
                         <BiX size={22} />
                     </button>
+
                 </div>
 
+                {/* テーマ選択 */}
                 <div className="space-y-2">
+
                     {THEME_OPTIONS.map((option) => {
                         const isSelected =
                             settings.data.display.theme ===
@@ -124,20 +136,28 @@ export function SettingsModal({
                                 onClick={() =>
                                     void handleSelect(option.value)
                                 }
-                                className={`flex w-full items-center justify-between rounded-xl border p-4 text-sm transition-colors disabled:opacity-50 ${
+                                className={`flex min-h-12 w-full min-w-0 items-center justify-between gap-3 rounded-xl border p-3 text-left text-sm transition-colors sm:p-4 disabled:opacity-50 ${
                                     isSelected
                                         ? "border-indigo-600 bg-indigo-50 font-semibold text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"
                                         : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
                                 }`}
                             >
-                                {option.label}
+
+                                <span className="min-w-0 [overflow-wrap:anywhere]">
+                                    {option.label}
+                                </span>
 
                                 {isSelected && (
-                                    <BiCheck size={20} />
+                                    <BiCheck
+                                        size={20}
+                                        className="shrink-0"
+                                    />
                                 )}
+
                             </button>
                         );
                     })}
+
                 </div>
             </div>
         </div>
