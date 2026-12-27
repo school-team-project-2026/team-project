@@ -1,0 +1,57 @@
+{
+	admin off
+	auto_https off
+
+	log {
+		output stderr
+
+		format filter {
+			wrap json
+
+			fields {
+				request>uri regexp "[?].*$" "?REDACTED"
+			}
+		}
+	}
+}
+
+http://localhost:8080 {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+
+	# 開発用画面を公開しない
+	@development path /dev /dev/*
+	handle @development {
+		respond "Not Found" 404
+	}
+
+	# Google OAuth Callback
+	handle /auth/google/callback {
+		reverse_proxy backend:8000
+	}
+
+	# Backend API
+	handle_path /api/* {
+		@allowed path /health /auth/google/start /auth/me /auth/logout /interest-items /interest-items/* /recommendation-history /recommendation-history/* /posts /posts/*
+
+		handle @allowed {
+			reverse_proxy backend:8000
+		}
+
+		handle {
+			respond "Not Found" 404
+		}
+	}
+
+	handle /api {
+		respond "Not Found" 404
+	}
+
+	# Frontend
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

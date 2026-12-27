@@ -5,6 +5,7 @@ from app.core.access_logging import configure_access_logging
 from app.core.config import settings
 from app.routers.auth import router as auth_router
 from app.routers.interest_items import router as interest_items_router
+from app.routers.posts import router as posts_router
 from app.routers.recommendation_history import (
     router as recommendation_history_router,
 )
@@ -40,6 +41,7 @@ app.include_router(interest_items_router)
 app.include_router(recommendations_router)
 app.include_router(auth_router)
 app.include_router(recommendation_history_router)
+app.include_router(posts_router)
 
 
 @app.get("/health")

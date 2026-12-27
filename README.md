@@ -706,13 +706,548 @@ PostgreSQLでのSmoke Testは、開発用または専用テスト用DBを使用�
 
 ### 今後の拡張予定
 
-- 推薦結果のSNS共有
 - 複数趣味を利用した推薦
 - Taste Profileへの活用
 - Cursor Pagination
 - 推薦実行の重複防止・利用回数制御
 
 現段階では、これらの拡張機能は実装対象外とします。
+
+## SNS投稿API
+
+ログイン済みユーザーが趣味に関する投稿を作成・閲覧・編集・削除するためのAPIです。
+
+現段階では匿名投稿方式を採用し、投稿者の識別情報はAPIレスポンスに含めません。
+
+### エンドポイント
+
+| メソッド | エンドポイント | 内容 | 認証 | CSRF | 成功時 |
+|---|---|---|---|---|---|
+| POST | `/posts` | 投稿作成 | 必須 | 必須 | 201 |
+| GET | `/posts` | 投稿一覧取得 | 必須 | 不要 | 200 |
+| GET | `/posts/feed` | フィード取得 | 必須 | 不要 | 200 |
+| GET | `/posts/{post_id}` | 投稿詳細取得 | 必須 | 不要 | 200 |
+| PATCH | `/posts/{post_id}` | 投稿編集 | 必須 | 必須 | 200 |
+| DELETE | `/posts/{post_id}` | 投稿削除 | 必須 | 必須 | 204 |
+| PUT | `/posts/{post_id}/like` | いいね登録 | 必須 | 必須 | 200 |
+| DELETE | `/posts/{post_id}/like` | いいね解除 | 必須 | 必須 | 200 |
+| POST | `/posts/recommendation-shares` | 推薦結果の共有投稿作成 | 201 |
+
+### 認証・権限制御
+
+既存のCookieベースのセッション認証を使用します。
+
+FrontendからAPIを呼び出す際は、`credentials: "include"` を指定してください。
+
+POST・PUT・PATCH・DELETEでは、設定済みのFrontend Originと
+`X-Hobbix-CSRF: 1` ヘッダーが必要です。
+
+- ログイン済みユーザーは他ユーザーの投稿も閲覧できます。
+- 投稿の編集・削除は投稿者本人のみ実行できます。
+- 投稿者IDは認証済みセッションから取得します。
+- クライアントから投稿者IDを指定することはできません。
+- 他ユーザーの投稿に対する編集・削除は404を返します。
+- 各レスポンスの `is_mine` は閲覧者に応じてBackendが計算します。
+- `is_mine` は画面表示用であり、Backendの権限制御を代替するものではありません。
+
+正常応答および処理済みのエラー応答には、
+`Cache-Control: no-store` と `Referrer-Policy: no-referrer`
+を付与します。
+
+### 投稿作成
+
+`POST /posts`
+
+リクエスト例：
+
+```json
+{
+  "hobby_label": "音楽",
+  "content": "最近、ジャズを聴くことにハマっています。"
+}
+```
+
+入力仕様：
+
+| フィールド | 型 | 必須 | 文字数 |
+|---|---|---|---|
+| hobby_label | string | 必須 | 1〜50文字 |
+| content | string | 必須 | 1〜500文字 |
+
+- 前後の空白を除去してから文字数を検証します。
+- 空文字、空白のみ、NUL文字、nullは拒否します。
+- 未定義のフィールドは拒否します。
+- 投稿ID、投稿者ID、日時などはBackendが管理します。
+
+成功時はHTTP 201と投稿データを返します。
+
+### 投稿レスポンス
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "hobby_label": "音楽",
+  "content": "最近、ジャズを聴くことにハマっています。",
+  "created_at": "2026-12-10T03:00:00Z",
+  "updated_at": "2026-12-10T03:00:00Z",
+  "is_mine": true,
+  "like_count": 0,
+  "is_liked": false
+  "shared_recommendation": null
+}
+```
+
+| フィールド | 型 | 内容 |
+|---|---|---|
+| id | string (UUID) | 投稿ID |
+| hobby_label | string | 趣味ラベル |
+| content | string | 投稿本文 |
+| created_at | string (date-time) | 作成日時 |
+| updated_at | string (date-time) | 更新日時 |
+| is_mine | boolean | 閲覧者自身の投稿かどうか |
+| like_count | integer | 投稿のいいね総数（0以上） |
+| is_liked | boolean | 閲覧者がこの投稿にいいねしているかどうか |
+| shared_recommendation | string | 共有された推薦候補情報 |
+
+投稿者のユーザーID、表示名、メールアドレス、外部認証情報は返しません。
+
+ただし、投稿本文にユーザー自身が記載した個人情報を
+自動的に匿名化する機能は現段階では実装していません。
+
+### 投稿一覧
+
+`GET /posts`
+
+クエリパラメータ：
+
+| パラメータ | デフォルト | 最小値 | 最大値 |
+|---|---:|---:|---:|
+| limit | 20 | 1 | 100 |
+| offset | 0 | 0 | 2147483647 |
+
+取得例：
+
+```text
+GET /posts?limit=20&offset=0
+GET /posts?limit=20&offset=20
+```
+
+投稿は作成日時の降順で取得します。
+同じ作成日時の場合は、投稿IDの降順で取得します。
+
+レスポンスは投稿データの配列です。
+対象の投稿が存在しない場合は空配列を返します。
+
+現在はオフセット方式を採用しています。
+閲覧中に新規投稿や削除が発生した場合、ページ間で
+重複や取得漏れが発生する可能性があります。
+
+既存の GET /posts はoffset方式を維持し、GET /posts/feed ではカーソル方式のページネーションを提供します。
+
+### 投稿詳細
+
+`GET /posts/{post_id}`
+
+指定された投稿IDの投稿データを取得します。
+
+ログイン済みユーザーであれば、他ユーザーの投稿も取得できます。
+
+存在しない投稿IDを指定した場合は404を返します。
+
+### 投稿編集
+
+`PATCH /posts/{post_id}`
+
+リクエスト例：
+
+```json
+{
+  "content": "最近はクラシックも聴いています。"
+}
+```
+
+`hobby_label` と `content` の部分更新に対応します。
+
+- 省略されたフィールドは変更しません。
+- 明示的なnullは拒否します。
+- 空のJSONオブジェクトは拒否します。
+- 入力値の制約は投稿作成時と同様です。
+- 投稿ID、投稿者ID、作成日時は変更しません。
+- 更新時に `updated_at` を更新します。
+- 投稿の表示順は編集によって変化しません。
+
+成功時はHTTP 200と更新後の投稿データを返します。
+
+### 投稿削除
+
+`DELETE /posts/{post_id}`
+
+投稿者本人のみ実行できます。
+
+投稿は物理削除されます。
+成功時はHTTP 204を返し、レスポンス本文はありません。
+
+削除済みの投稿は再取得できません。
+
+### エラー応答
+
+| HTTPステータス | 内容 |
+|---|---|
+| 401 | 未ログイン、無効・期限切れ・失効済みセッションなど |
+| 403 | CSRF検証失敗 |
+| 404 | 投稿が存在しない、または本人以外による編集・削除 |
+| 422 | リクエスト形式・入力値・UUIDなどの検証失敗 |
+
+404のレスポンス例：
+
+```json
+{
+  "detail": "Post not found."
+}
+```
+
+### データベース
+
+投稿データは `posts` テーブルに保存します。
+
+- 投稿ID：UUID
+- 投稿者ID：`users.id` を参照する外部キー
+- ユーザー削除時：ON DELETE CASCADE
+- 作成・更新日時：タイムゾーン付き日時
+- 投稿者IDのインデックス
+- 作成日時と投稿IDの複合インデックス
+
+Migration Revision：
+
+- Revision: `84cac36d93ed`
+- Parent: `81cb6436ee18`
+
+Downgradeを実行した場合、postsテーブルと保存済み投稿が削除されます。
+
+### PostgreSQL Smoke Test
+
+開発用データベースにMigrationを適用した状態で実行してください。
+
+```powershell
+uv run python -m scripts.smoke_post_foundation --confirm-development-db
+```
+
+検証内容：
+
+1. 投稿作成・永続化
+2. 他ユーザーによる閲覧と匿名性
+3. 投稿の所有者制御
+4. 部分更新と更新日時
+5. 投稿削除と再取得
+6. 削除先行時の更新競合
+7. 更新先行時の削除競合
+8. 同一ユーザーの異なる認証セッションから並行して投稿を編集した場合に、更新日時が逆行せず、それぞれの編集内容が維持されること。
+9. ユーザー削除時に、CASCADEによって関連する投稿が削除されること。
+
+テストで作成したユーザーと関連データは終了時に削除します。
+
+実行途中でプロセスが強制終了された場合は、
+テストデータが残る可能性があるため注意してください。
+
+### 今後の拡張予定
+
+今回の投稿APIはSNS基盤の初期実装です。
+
+以下の機能は後続工程で対応予定です。
+
+- タイムラインの高度化
+- 趣味ラベルによるフィルタリング
+- いいね数によるサーバー側の人気順取得
+- 投稿検索
+- プロフィール・コメント・フォロー
+- 投稿画像
+- 通報・ブロック・モデレーション
+
+### SNSフィード取得API
+
+`GET /posts/feed`
+
+ログイン済みユーザーが、他のユーザーを含む投稿一覧を取得するためのAPIです。
+
+既存の `GET /posts` は維持し、フィード表示に適したカーソルページネーション方式を追加しています。
+
+#### クエリパラメータ
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| limit | 任意 | 取得件数。1〜100件、既定値20件 |
+| hobby_label | 任意 | 趣味名による完全一致の絞り込み。前後の空白を除去した後、1〜50文字 |
+| cursor | 任意 | 前回のレスポンスに含まれる next_cursor。最大1024文字 |
+
+#### レスポンス
+
+- items：投稿情報の配列。既存の PostRead と同じ形式。
+- next_cursor：次のページを取得するためのカーソル。次のページが存在しない場合は null。
+
+投稿は created_at の降順、同時刻の場合は id の降順で取得します。
+
+#### 認証・エラー
+
+- セッションCookieによる認証が必要です。
+- 読み取り専用APIのため、CSRFヘッダーは不要です。
+- 未認証の場合は401を返します。
+- 不正な検索条件、カーソル、カーソルと絞り込み条件の不一致は422を返します。
+- 投稿者の匿名性と is_mine の仕様は既存の投稿APIと同じです。
+
+#### Frontend連携時の注意事項
+
+1. 初回取得時は cursor を指定しません。
+2. 次のページでは、前回の next_cursor をそのまま指定します。
+3. next_cursor が null の場合は、追加取得を終了します。
+4. 趣味の絞り込み条件を変更した場合は、カーソルをリセットします。
+5. カーソルは内部構造を解析・変更せず、不透明な文字列として扱います。
+6. 最新の投稿を確認する場合は、先頭ページから再取得します。
+
+カーソル方式は投稿一覧のスナップショットを固定するものではありません。ページ取得中に投稿が追加・削除された場合も、前回の取得位置を基準に検索を続行します。
+
+フィード取得には既存の `posts` テーブルを使用します。
+
+### 投稿へのいいね機能
+
+ログイン済みユーザーは、投稿に対していいねの登録・解除ができます。
+
+#### API一覧
+
+| Method | Endpoint | 説明 | 成功時のステータス |
+| --- | --- | --- | --- |
+| PUT | `/posts/{post_id}/like` | いいねを登録 | 200 |
+| DELETE | `/posts/{post_id}/like` | いいねを解除 | 200 |
+
+両APIともセッション認証とCSRF検証が必要です。リクエストボディは不要です。
+
+レスポンス例：
+
+```json
+{
+  "post_id": "00000000-0000-0000-0000-000000000001",
+  "like_count": 3,
+  "is_liked": true
+}
+```
+
+- `like_count`：対象投稿のいいね総数
+- `is_liked`：現在のログインユーザーがいいねしているかどうか
+- 同じユーザーが同じ投稿に複数回いいねしても、重複登録されません。
+- 登録済みのいいねの再登録、未登録のいいねの解除は正常終了します。
+- 自分自身の投稿にもいいねできます。
+- 未認証時は401、CSRF検証失敗時は403、不正な投稿UUIDには422を返します。
+- 存在しない投稿への操作は404を返します。
+- いいねしたユーザーのID・氏名などは公開しません。
+
+#### 投稿レスポンスの変更
+
+投稿作成・一覧・詳細・更新・フィードのレスポンスに、`like_count` と `is_liked` を追加しました。新規投稿では、それぞれ0とfalseになります。
+
+投稿一覧およびフィードでは、投稿といいね情報をまとめて取得し、投稿ごとに個別のSQLを発行しない構成としています。
+
+#### DB・トランザクション
+
+`post_likes` テーブルは `post_id` と `user_id` の複合主キーを持ちます。
+投稿またはユーザーが削除された場合、関連するいいねもCASCADEで削除されます。
+
+Migrationは `92265442e34b`（親Revisionは `84cac36d93ed`）です。新しいBackendを起動する前に適用してください。Downgradeでは `post_likes` テーブルと保存済みのいいねが削除されます。
+
+いいね登録・解除時はPostgreSQLの投稿行ロックを使用し、同じ投稿への並行操作を直列化します。処理中に例外が発生した場合はRollbackします。
+
+#### Frontend連携
+
+- Cookie認証のため、API通信では `credentials: "include"` を指定してください。
+- PUT・DELETEには `X-Hobbix-CSRF: 1` ヘッダーが必要です。
+- いいねボタンの表示状態には `is_liked` を使用します。
+- 操作成功後はレスポンスの `like_count` と `is_liked` で表示を更新してください。
+- `like_count` には自分のいいねも含まれます。表示時は取得した値をそのまま使ってください。
+- 通信失敗時は表示状態を維持するか、投稿情報を再取得してください。
+
+#### PostgreSQL Smoke Test
+
+開発用DBにMigration `804f7547d186` を適用した状態で、以下を実行します。
+
+```powershell
+uv run python -m scripts.smoke_post_likes --confirm-development-db
+```
+
+検証項目：
+
+1. 同一ユーザーの別セッションによる同時いいね
+2. 異なるユーザーによる同時いいね
+3. いいねと解除の競合
+4. 解除といいねの競合
+5. 投稿削除が先行する競合
+6. いいねが先行する投稿削除との競合
+7. 詳細取得中に本文編集といいね登録が確定しても、同じ取得時点の本文といいね情報を返すこと
+
+テストで生成したユーザー・投稿・セッション・いいねは終了時に削除します。強制終了などでCleanupが実行されない場合、テストデータが残る可能性があります。必ず開発用DBで実行してください。
+
+### AI推薦結果のSNS共有
+
+本人の推薦履歴に保存された候補を選択し、SNS投稿として
+他のログイン済みユーザーに共有できます。
+
+#### API
+
+| Method | Endpoint | 成功時 |
+| --- | --- | --- |
+| POST | `/posts/recommendation-shares` | 201 |
+
+認証CookieおよびCSRF検証が必要です。
+
+リクエスト例：
+
+```json
+{
+  "history_id": "00000000-0000-0000-0000-000000000001",
+  "candidate_id": 1,
+  "content": "今度挑戦してみたいです！"
+}
+```
+
+- history_id：本人の推薦履歴ID
+- candidate_id：推薦履歴に含まれる候補ID
+- content：投稿本文（空白除去後1〜500文字）
+
+candidate_idは1〜2,147,483,647の整数です。
+候補名・分野・投稿者IDなどをクライアントから指定することは
+できません。
+
+保存済み推薦履歴から情報を取得するため、
+共有処理ではAIの再実行は行いません。
+
+#### レスポンス
+
+既存のPostReadにshared_recommendationを追加しました。
+
+共有投稿の場合：
+
+```json
+{
+  "shared_recommendation": {
+    "candidate_id": 1,
+    "name": "ボルダリング",
+    "domain": "スポーツ"
+  }
+}
+```
+
+通常投稿の場合：
+
+```json
+{
+  "shared_recommendation": null
+}
+```
+
+作成・一覧・フィード・詳細・編集のレスポンスに共通で含まれます。
+いいね専用APIのレスポンスに変更はありません。
+
+#### ステータスコード
+
+- 201：共有成功
+- 401：未認証
+- 403：CSRF検証失敗
+- 404：推薦履歴または候補が存在しない
+- 409：保存済み推薦結果が共有できない形式
+- 422：リクエストの入力検証失敗
+
+他ユーザーの推薦履歴に対する操作も404を返します。
+
+#### 公開情報とプライバシー
+
+共有対象は候補ID・候補名・分野、および本人が入力した投稿本文です。
+
+元の趣味、好きな理由、分析結果、抽出特徴、推薦理由、
+推薦履歴ID、投稿者IDは公開しません。
+
+共有候補の情報は投稿作成時点のスナップショットとして保存されます。
+元の推薦履歴や候補データを変更・削除しても共有投稿は残ります。
+
+共有済み投稿を削除する場合は、投稿削除APIを使用してください。
+
+#### 既存SNS機能との連携
+
+共有投稿も通常の投稿と同様に、一覧・フィード・詳細・編集・削除・
+いいね登録・解除を利用できます。
+
+投稿本文と趣味ラベルは編集できますが、
+共有された候補情報は編集できません。
+
+共有時の初期趣味ラベルには推薦候補の分野を使用します。
+フィードの絞り込みは投稿の趣味ラベルを基準とします。
+
+同じ候補を複数回共有した場合は、それぞれ独立した投稿になります。
+
+#### Database / Migration
+
+Revision：804f7547d186
+親Revision：92265442e34b
+
+postsテーブルに以下のNULL許容カラムを追加します。
+
+- shared_candidate_id
+- shared_candidate_name
+- shared_candidate_domain
+
+CHECK制約により、3項目すべてNULL、または3項目すべてが
+有効な共有情報である状態を保証します。
+
+共有情報は独立したスナップショットであるため、
+元の推薦履歴や候補テーブルへの外部キーは持ちません。
+
+Upgrade前に既存投稿を削除する必要はありません。
+
+Downgradeでは共有用カラムとCHECK制約を削除します。
+投稿本文は残りますが、保存済みの共有候補情報は失われます。
+
+#### DB制約の検証範囲
+
+DBのCHECK制約では、共有情報3項目のNULL整合性、候補IDの正値、
+候補名・分野の文字数を検証します。
+
+空白のみの文字列や不正な入力形式などの詳細な検証は、
+BackendのSchemaおよび共有サービスが担当します。
+
+共有情報をDBへ直接書き込む運用は想定していません。
+将来的にデータインポートや管理者による直接更新を導入する場合は、
+入力検証とDB制約の整合性を追加で検討する必要があります。
+
+#### Transaction / Concurrency
+
+共有時は本人の推薦履歴を行ロックし、共有投稿の作成・
+レスポンスモデル生成・Commitを同一トランザクションで処理します。
+
+共有が先に確定した場合、後続の履歴削除後も投稿は残ります。
+履歴削除が先に確定した場合、後続の共有処理は404になります。
+
+#### PostgreSQL Smoke Test
+
+開発用DBでMigration適用後に実行してください。
+
+```powershell
+uv run python -m scripts.smoke_recommendation_sharing --confirm-development-db
+```
+
+検証項目：
+
+1. 推薦共有が先行する履歴削除との競合
+2. 履歴削除が先行する推薦共有との競合
+3. 共有投稿の閲覧・いいね・削除時のCASCADE
+4. PostgreSQL上の共有情報CHECK制約
+
+テスト用データは終了時に削除します。
+強制終了などでCleanupに失敗するとテストデータが残る可能性があります。
+
+#### Frontend連携
+
+- 推薦履歴の候補単位で共有ボタンを表示する
+- 共有時に公開予定の候補名・分野・投稿本文を確認できるようにする
+- 共有済み投稿は元の履歴を削除しても残ることを明示する
+- POSTにはCookie認証およびX-Hobbix-CSRF: 1を使用する
+- shared_recommendationがNULLでなければ共有カードを表示する
+- 通信中は共有ボタンの連打を防止する
 
 ## 自動テスト
 
@@ -816,3 +1351,199 @@ npm run lint
 ```powershell
 npm run build
 ```
+
+## Beta環境（Docker Compose）
+
+### 概要
+
+Beta公開に向けたローカル結合環境として、Frontend・Backend・PostgreSQL・CaddyをDocker Composeで管理する。
+
+通常の開発環境とはデータベースおよび環境変数を分離し、公開環境に近い構成で動作確認を行うことを目的とする。
+
+### 構成
+
+| サービス | 役割 |
+|---|---|
+| Caddy | リバースプロキシ・公開経路の制御 |
+| Frontend | Next.jsのProduction実行環境 |
+| Backend | FastAPI・AI推薦処理 |
+| PostgreSQL | ユーザー・趣味・推薦履歴・SNSデータの永続化 |
+| migrate | 起動時のAlembic Migration適用 |
+
+ブラウザからのアクセスはCaddyに集約し、Frontend・Backend・PostgreSQLのポートはホストへ直接公開しない。
+
+ローカル環境のアクセス先は `http://localhost:8080` とする。
+
+### 初回セットアップ
+
+プロジェクトルートで以下を実行する。
+
+```powershell
+if (-not (Test-Path .env.beta.local)) {
+    Copy-Item .env.beta.example .env.beta.local
+}
+```
+
+`.env.beta.local` にデータベースのパスワード、Google OAuthの認証情報、利用するAIサービスのAPIキーを設定する。
+
+実際の認証情報をGitへコミットしないこと。
+
+Google OAuthの承認済みリダイレクトURIには以下を登録する。
+
+```text
+http://localhost:8080/auth/google/callback
+```
+
+ローカル環境ではHTTPを利用するため、`AUTH_COOKIE_SECURE=false` とする。この設定は外部公開環境では使用しない。
+
+### ビルド・起動
+
+PowerShellでComposeの実行条件を設定する。
+
+```powershell
+$composeArgs = @(
+    "-p", "hobbix-beta-local",
+    "-f", "compose.beta.yaml",
+    "--env-file", ".env.beta.local"
+)
+```
+
+```powershell
+& {
+    docker compose @composeArgs config --quiet
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compose configuration validation failed."
+    }
+
+    docker compose @composeArgs pull db
+    if ($LASTEXITCODE -ne 0) {
+        throw "PostgreSQL image pull failed."
+    }
+
+    docker compose @composeArgs build backend frontend caddy
+    if ($LASTEXITCODE -ne 0) {
+        throw "Docker image build failed."
+    }
+
+    docker compose @composeArgs up -d --no-build
+    if ($LASTEXITCODE -ne 0) {
+        throw "Beta environment startup failed."
+    }
+
+    docker compose @composeArgs ps -a
+}
+```
+
+PostgreSQLの起動後にMigrationが実行され、成功後にBackendが起動する。
+
+migrateコンテナは正常終了時に `Exited (0)` となる。
+
+### 推薦候補データの初期化
+
+新規データベースの構築後、以下を実行する。
+
+```powershell
+docker compose @composeArgs exec -T backend `
+    python -m scripts.seed_candidates
+```
+
+初期データとして8分野・24件の推薦候補を登録する。
+
+Seedを再実行した場合、既存候補の重複登録を防止し、必要に応じてinteraction_modesを更新する。
+
+既存候補の説明文や特徴タグの一括更新、不要な候補の削除は行わない。
+
+### 動作確認
+
+```powershell
+curl.exe -i http://localhost:8080/api/health
+
+docker compose @composeArgs exec -T backend alembic current
+docker compose @composeArgs exec -T backend alembic heads
+docker compose @composeArgs exec -T backend alembic check
+```
+
+以下を確認する。
+
+- ヘルスチェックがHTTP 200を返すこと
+- MigrationのCurrentとHeadが一致すること
+- 未適用のスキーマ変更が存在しないこと
+- Google認証が正常に動作すること
+- AI推薦および推薦履歴の保存・取得が動作すること
+- SNSの主要機能が動作すること
+- 未認証状態では認証必須APIにアクセスできないこと
+- 開発用画面およびAPIドキュメントにアクセスできないこと
+
+### 停止・再開
+
+停止する場合：
+
+```powershell
+docker compose @composeArgs stop
+```
+
+再開する場合：
+
+```powershell
+docker compose @composeArgs up -d --no-build
+```
+
+PostgreSQLのデータおよびEmbeddingモデルのキャッシュは名前付きVolumeに保存する。
+
+通常の停止・再起動では保存済みデータを維持する。
+
+`docker compose down -v` はVolumeを削除するため、通常の運用では使用しないこと。
+
+### リソース管理
+
+BackendではCPU版PyTorchを使用し、UvicornのWorker数を1に設定する。
+
+Embeddingモデルにはmultilingual-e5-smallを使用し、ダウンロードしたモデルをVolumeへ保存する。
+
+メモリ使用状況は以下で確認する。
+
+```powershell
+docker compose @composeArgs stats --no-stream
+
+docker compose @composeArgs exec -T backend `
+    cat /sys/fs/cgroup/memory.peak
+```
+
+ローカルでの検証ではBackendのメモリ使用量のピークは約1.20〜1.32GiBだった。
+
+この測定結果は複数ユーザーの同時利用時に必要となる容量を保証するものではなく、クラウド配備前に追加検証を実施する。
+
+### セキュリティ対策
+
+- CaddyによるBackend APIの公開経路の制限
+- 開発用画面およびAPIドキュメントの公開制限
+- PostgreSQLの外部ポート非公開
+- Backend・Frontendの非rootユーザーによる実行
+- ビルドツールと実行環境の分離
+- CPU版PyTorchの採用
+- 依存関係のLockファイルによる管理
+- Caddyの依存関係およびPostgreSQLイメージの固定
+- Docker Scoutによるコンテナイメージの脆弱性検査
+
+2026年12月24日時点の検証では、Backend・FrontendのPerl関連、PostgreSQLイメージのgosu、Caddyのgo-joseに関する脆弱性の指摘が残っている。
+
+Perlについては対象モジュールが実行環境内で検出されないこと、gosuについては新旧イメージのバイナリが一致することを確認した。
+
+Transformersについては5.25.0への更新を実施した。
+
+残存する指摘については、修正版の提供状況および実際の影響範囲を外部公開前に再評価する。
+
+### 外部公開前の確認事項
+
+本構成はローカル結合環境であり、そのままインターネットへ公開することを想定していない。
+
+外部公開前には以下を実施する。
+
+- HTTPSおよびSecure Cookieの設定
+- Google OAuthの公開環境向け設定
+- シークレットの管理
+- 残存脆弱性の評価
+- データベースのバックアップ・復元手順の整備
+- 複数ユーザーによる負荷検証
+- ログおよび障害発生時の確認手順の整備
+- 招待制によるアクセス範囲の管理

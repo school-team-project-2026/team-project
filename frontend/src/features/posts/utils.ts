@@ -1,15 +1,8 @@
 import type { Post, SortOption } from "./types";
 
-export function getLikeCount(
-    post: Post,
-    likedPostIds: number[]
-): number {
-    return post.likes + (likedPostIds.includes(post.id) ? 1 : 0);
-}
-
 export function getHobbies(posts: Post[]): string[] {
     return [...new Set(
-        posts.map((post) => post.hobby).filter(Boolean)
+        posts.map((post) => post.hobby_label).filter(Boolean)
     )];
 }
 
@@ -19,22 +12,13 @@ export function sortPosts(
 ): Post[] {
     return [...posts].sort((a, b) => {
         if (sortBy === "likes") {
-            return b.likes - a.likes;
+            return b.like_count - a.like_count;
         }
 
-        const timeA = a.createdAt
-            ? new Date(a.createdAt).getTime()
-            : 0;
-        
-            const timeB = b.createdAt
-                ? new Date(b.createdAt).getTime()
-                :0;
+        const timeA = new Date(a.created_at).getTime();
+        const timeB = new Date(b.created_at).getTime();
 
-            if (timeA !== timeB) {
-                return timeB - timeA;
-            }
-
-        return b.id - a.id;
+        return timeB - timeA;
     });
 }
 
@@ -43,6 +27,6 @@ export function filterPostsByHobby(
     hobby: string
 ): Post[] {
     return posts.filter((post) =>
-        hobby === "すべて" || post.hobby === hobby
+        hobby === "すべて" || post.hobby_label === hobby
     );
 }

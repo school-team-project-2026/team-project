@@ -130,7 +130,11 @@ export default function RecommendationHistoryDetailPage() {
                         </p>
                     </div>
 
-                    <AnalysisResult result={history} />
+                    <AnalysisResult
+                        key={history.id}
+                        result={history}
+                        historyId={history.id}
+                    />
                 </>
             ) : (
                 <p role ="status">分析結果を取得しています...</p>

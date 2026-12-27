@@ -1,0 +1,122 @@
+name: hobbix-beta-local
+
+x-db-env: &db-env
+  POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+x-backend-db-env: &backend-db-env
+  <<: *db-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+
+services:
+  db:
+    image: postgres:16-alpine@sha256:7f634ea2234cfa863bbc86534c76263ad759af36bd36c1354d486f512efd279d
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+    volumes:
+      - beta-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  migrate:
+    image: hobbix-backend:beta-runtime
+    pull_policy: never
+    restart: "no"
+    environment:
+      <<: *backend-db-env
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - alembic
+      - upgrade
+      - head
+
+  backend:
+    image: hobbix-backend:beta-runtime
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.beta.local
+    environment:
+      <<: *backend-db-env
+    volumes:
+      - beta-model-cache:/home/hobbix/.cache/huggingface
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  frontend:
+    image: hobbix-frontend:beta-runtime
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /api
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  caddy:
+    image: hobbix-caddy:beta-runtime
+    build:
+      context: ./deploy
+      dockerfile: caddy/Dockerfile
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./deploy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - beta-caddy-data:/data
+      - beta-caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+volumes:
+  beta-postgres-data:
+  beta-model-cache:
+  beta-caddy-data:
+  beta-caddy-config:

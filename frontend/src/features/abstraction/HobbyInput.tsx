@@ -29,17 +29,7 @@ export default function HobbyInput(){
                 liked_aspects: reason.trim() || undefined,
             });
 
-            sessionStorage.setItem(
-                "abstractionResult",
-                JSON.stringify({
-                    historyId:data.id,
-                    hobby: hobby.trim(),
-                    reason: reason.trim(),
-                    result: data,
-                })
-            );
-
-            router.push("/abstraction/result");
+            router.push(`/abstraction/result?id=${encodeURIComponent(data.id)}`);
         }catch (error) {
             if (error instanceof Error){
                 setError(error.message);

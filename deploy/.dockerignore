@@ -1,0 +1,7 @@
+**
+!Caddyfile.local
+!caddy/
+caddy/**
+!caddy/Dockerfile
+!caddy/go.mod
+!caddy/go.sum
