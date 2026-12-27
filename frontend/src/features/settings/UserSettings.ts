@@ -6,11 +6,8 @@ export type FontSizeOption = 'small' | 'standard' | 'large';
 export type EditModalType =
   | 'profile'
   | 'username'
-  | 'email'
-  | 'verifyEmail' // ★ 未確認メールの認証用モーダルを追加
   | 'password'
   | 'messagePolicy'
-  | 'blockedUsers'
   | 'theme'
   | 'language'
   | 'fontSize'
@@ -153,17 +150,7 @@ export class UserSettings {
     });
   }
 
-  togglePrivateAccount(): UserSettings {
-    // TODO: バックエンドAPI連携（PATCH /api/users/me/settings/privacy）でDBの公開設定を更新する
-    return new UserSettings({
-      ...this.data,
-      privacy: {
-        ...this.data.privacy,
-        isPrivate: !this.data.privacy.isPrivate,
-      },
-    });
-  }
-
+  
   updateMessagePolicy(messagePolicy: MessagePolicy): UserSettings {
     // TODO: バックエンドAPI連携（PATCH /api/users/me/settings/privacy）でDBのメッセージ受信範囲を更新する
     return new UserSettings({
@@ -172,40 +159,7 @@ export class UserSettings {
     });
   }
 
-  blockUser(username: string): UserSettings {
-    // TODO: バックエンドAPI連携（POST /api/users/me/blocks）でDBのブロックテーブルに追加する
-    const formatted = username.trim().startsWith('@')
-      ? username.trim()
-      : `@${username.trim()}`;
-    if (
-      !formatted ||
-      formatted === '@' ||
-      this.data.privacy.blockedUsers.includes(formatted)
-    ) {
-      return this;
-    }
-    return new UserSettings({
-      ...this.data,
-      privacy: {
-        ...this.data.privacy,
-        blockedUsers: [...this.data.privacy.blockedUsers, formatted],
-      },
-    });
-  }
-
-  unblockUser(targetUser: string): UserSettings {
-    // TODO: バックエンドAPI連携（DELETE /api/users/me/blocks/:username）でDBのブロックテーブルから削除する
-    return new UserSettings({
-      ...this.data,
-      privacy: {
-        ...this.data.privacy,
-        blockedUsers: this.data.privacy.blockedUsers.filter(
-          (u) => u !== targetUser
-        ),
-      },
-    });
-  }
-
+  
   // 以下3つはローカル（ブラウザ）保存対象の表示設定
   updateTheme(theme: ThemeOption): UserSettings {
     return new UserSettings({

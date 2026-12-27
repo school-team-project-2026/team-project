@@ -1,7 +1,7 @@
 // NotificationSection.tsx
 import { BiHeart, BiUserPlus, BiMailSend } from 'react-icons/bi';
-import { UserSettings, NotificationKey } from './UserSettings';
-import { SettingsCard, SettingsToggleRow } from './AccountSection'; // ← ここからインポート
+import type { UserSettings, NotificationKey } from './UserSettings';
+import { SettingsCard, SettingsToggleRow } from './AccountSection'; 
 
 export function NotificationSection({
   settings,
